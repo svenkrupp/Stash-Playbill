@@ -1,0 +1,95 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using StashPlaybill.Core;
+
+var failed = 0;
+var ran = 0;
+void Is<T>(string what, T got, T want)
+{
+    ran++;
+    if (!EqualityComparer<T>.Default.Equals(got, want))
+    {
+        failed++;
+        Console.WriteLine($"FAIL {what}\n  got:  {got}\n  want: {want}");
+    }
+}
+
+string J(IEnumerable<string>? x) => x is null ? "null" : string.Join("|", x);
+string C(IEnumerable<Change> x) => string.Join(" ; ", x.Select(c => $"{c.Field}:{c.Before}>{c.After}"));
+
+var scene = StashScene.Parse(JsonDocument.Parse("""
+{"id":"7","title":" First ","code":"","details":"Text","director":"Dan Director","date":"2020-05","rating100":80,"organized":true,
+ "updated_at":"2026-12-22T20:01:29Z","files":[{"path":"/data/Other/A/one.mp4"}],"paths":{"screenshot":"http://s/scene/7/screenshot?t=1"},
+ "studio":{"name":"Blacked","image_path":"http://s/studio/1/image?t=1","parent_studio":{"name":"Vixen Media Group","image_path":"x"}},
+ "tags":[{"name":"HD"},{"name":"Outdoor"}],
+ "performers":[{"id":"1","name":"Anna A","disambiguation":"II","gender":"FEMALE","image_path":"p1"},{"id":"2","name":"Bob B","disambiguation":"","gender":"MALE","image_path":"p2"},
+               {"id":"3","name":"Kim K","disambiguation":"","gender":null,"image_path":"p3"}]}
+""").RootElement);
+Is("title is trimmed", scene.Title, "First");
+Is("year and month become the first day", scene.Date, new DateTime(2020, 5, 1));
+Is("no gender is empty", scene.Performers[2].Gender, "");
+
+var plain = new RuleSet();
+var strict = new RuleSet
+{
+    KeepDirectors = false, HiddenGenders = new HashSet<string> { "MALE" }, HiddenTags = RuleSet.Names("hd\n"), Studios = StudioStyle.StudioOnly, ContentRating = "XXX",
+};
+string People(RuleSet r) => J(Rules.Build(scene, r).People?.Select(p => (p.IsDirector ? "D:" : string.Empty) + p.Name));
+Is("nothing hidden", People(plain), "Anna A|Bob B|Kim K|D:Dan Director");
+Is("men and directors hidden, unknown gender stays", People(strict), "Anna A|Kim K");
+Is("always show wins", People(strict with { AlwaysShownPeople = RuleSet.Names(" bob b ") }), "Anna A|Bob B|Kim K");
+Is("hide by name", People(plain with { HiddenPeople = RuleSet.Names("KIM K\r\nDan Director") }), "Anna A|Bob B");
+Is("disambiguation", People(strict with { AddDisambiguation = true }), "Anna A (II)|Kim K");
+Is("left out has reasons", J(Rules.Build(scene, strict).LeftOut.Select(l => l.Name + "=" + l.Why)), "Bob B=MALE|Dan Director=director");
+Is("tags hidden", J(Rules.Build(scene, strict).Tags), "Outdoor");
+Is("tags as genres", J(Rules.Build(scene, plain with { Tags = TagStyle.Genres }).Genres), "HD|Outdoor");
+Is("both studios", J(Rules.Build(scene, plain).Studios), "Vixen Media Group|Blacked");
+Is("network only", J(Rules.Build(scene, plain with { Studios = StudioStyle.NetworkOnly }).Studios), "Vixen Media Group");
+Is("no network: the studio itself", J(Rules.Build(scene with { Studio = new StashStudio("Solo", "", "", "") }, plain with { Studios = StudioStyle.NetworkOnly }).Studios), "Solo");
+
+Is("ready", Rules.IsReady(scene, plain), true);
+Is("not ready without a title", Rules.IsReady(scene with { Title = "" }, plain), false);
+Is("not ready with only a title", Rules.IsReady(scene with { Studio = null, Performers = [] }, plain), false);
+Is("organized wanted", Rules.IsReady(scene with { Organized = false }, plain with { Ready = ReadyWhen.Organized }), false);
+
+// what Jellyfin has after the old plugin: the director and the man are both "actors"
+var now = new Current
+{
+    Title = "First", Overview = "Text\r\n", Date = new DateTime(2020, 5, 1), Year = 2020, Rating = 8f, ContentRating = "XXX",
+    Studios = ["blacked"], Tags = ["Outdoor"], People = [new("Dan Director", "Actor"), new("ANNA A", "Actor"), new("Bob B", "Actor"), new("Kim K", "Actor"), new("Wes W", "Writer")],
+};
+var want = Rules.Build(scene, strict);
+Is("only people change", C(Compare.Changes(now, want, false)), "people:Dan Director, ANNA A, Bob B, Kim K, Wes W (writer)>Anna A, Kim K, Wes W (writer)");
+Is("cast locked", C(Compare.Changes(now with { Locked = new HashSet<string> { "Cast" } }, want, false)), "");
+Is("whole title locked", C(Compare.Changes(new Current { Locked = new HashSet<string> { "*" } }, want, false)), "");
+var done = now with { People = Compare.PeopleAfter(now, want, false) };
+Is("a second time there is nothing left", C(Compare.Changes(done, want, false)), "");
+var empty = new StashScene { Id = "8", Title = "T", Studio = new StashStudio("S", "", "", "") };
+Is("what Stash doesn't know stays", C(Compare.Changes(now with { Title = "T", Studios = ["S"], Tags = [] }, Rules.Build(empty, plain), true)), "");
+Is("late data fills an empty title", J(Compare.Changes(new Current { Title = "one" }, want, false).Select(c => c.Field)), "title|description|date|rating|content rating|studio|tags|people");
+Is("a leftover director goes when they're off", C(Compare.Changes(done with { People = [.. done.People, new("X", "Director")] }, want, false)), "people:Anna A, Kim K, Wes W (writer), X (director)>Anna A, Kim K, Wes W (writer)");
+Is("a director stays when they're on and Stash has none", C(Compare.Changes(done with { People = [new("X", "Director")] }, Rules.Build(empty with { Title = "First" }, plain), true).Where(c => c.Field == "people")), "");
+
+var map = new PathMap("/media/x/", "/data");
+Is("to stash", map.ToStash("/media/x/a.mp4"), "/data/a.mp4");
+Is("to jellyfin", map.ToJellyfin("/data/a.mp4"), "/media/x/a.mp4");
+Is("whole folders only", map.ToJellyfin("/database/a.mp4"), "/database/a.mp4");
+Is("no mapping", new PathMap("", "").ToStash("/data/a"), "/data/a");
+
+var two = scene with { Id = "9", Paths = ["/data/Other/B/two.mp4"] };
+var m = new Matcher([scene, two], new PathMap("", ""));
+Is("by path", m.Find("/data/Other/A/one.mp4", "9")?.Id, "7");
+Is("by id with the same file name", m.Find("/elsewhere/two.mp4", "9")?.Id, "9");
+Is("id of another file doesn't count", m.Find("/elsewhere/three.mp4", "9")?.Id, null);
+Is("double file: no answer", new Matcher([scene, scene with { Id = "10" }], new PathMap("", "")).Find("/data/Other/A/one.mp4", null)?.Id, null);
+Is("folders in use", J(m.FoldersInUse(["/data/Movies", "/data/Other", "/data/Oth"], ["/data/Movies/x.mkv", "/data/Other/A/one.mp4"])), "/data/Other");
+
+Is("earlier utc", StampWindow.Earlier("2026-12-22T01:30:00Z", TimeSpan.FromHours(2)), "2026-12-21T23:30:00Z");
+Is("earlier keeps the zone", StampWindow.Earlier("2026-12-22T01:30:00-05:00", TimeSpan.FromHours(2)), "2026-12-21T23:30:00-05:00");
+Is("no key in a wrong address", StashClient.Clean(" http://a:9999/graphql/ "), "http://a:9999");
+Is("silhouette", StashClient.IsPlaceholder("http://s/performer/1/image?t=1&default=true"), true);
+
+Console.WriteLine($"{ran - failed} of {ran} ok");
+return failed == 0 ? 0 : 1;

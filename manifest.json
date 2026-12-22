@@ -1,0 +1,11 @@
+[
+  {
+    "guid": "6f0b1f3e-6c0a-4a53-9b0e-3f6f5b2f7c41",
+    "name": "Stash Playbill",
+    "description": "Keeps Jellyfin the same as Stash, also when Jellyfin scanned a file before Stash knew it. Leaves out men, directors and tags you don't want.",
+    "overview": "Jellyfin follows Stash",
+    "owner": "svenkrupp",
+    "category": "Metadata",
+    "versions": []
+  }
+]

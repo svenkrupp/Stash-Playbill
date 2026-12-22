@@ -1,0 +1,62 @@
+// A tiny Stash: enough of its GraphQL for Playbill and for the older Stash plugin. State is changed by the test through /test.
+import { createServer } from 'node:http';
+import { deflateSync } from 'node:zlib';
+
+const KEY = 'test-key';
+let scenes = [], bad = [], asked = 0;
+
+// a plain coloured png, so pictures can be told apart by size
+function png(w, h, rgb) {
+  const crcT = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+  const crc = b => { let c = 0xffffffff; for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (t, d) => { const b = Buffer.concat([Buffer.from(t), d]), o = Buffer.alloc(b.length + 8); o.writeUInt32BE(d.length); b.copy(o, 4); o.writeUInt32BE(crc(b), b.length + 4); return o; };
+  const head = Buffer.alloc(13); head.writeUInt32BE(w); head.writeUInt32BE(h, 4); head[8] = 8; head[9] = 2;
+  const row = Buffer.concat([Buffer.from([0]), Buffer.concat(Array(w).fill(Buffer.from(rgb)))]);
+  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', head), chunk('IDAT', deflateSync(Buffer.concat(Array(h).fill(row)))), chunk('IEND', Buffer.alloc(0))]);
+}
+
+function out(s, base) {
+  const img = p => p && base + p;
+  return { code: '', details: '', director: '', date: null, rating100: null, organized: false, urls: [], stash_ids: [], tags: [], performers: [], studio: null, ...s,
+    files: [{ path: s.path }], paths: { screenshot: img(`/scene/${s.id}/screenshot?t=1`) },
+    studio: s.studio ? { ...s.studio, image_path: img('/studio/1/image?t=1'), parent_studio: s.studio.parent_studio ? { ...s.studio.parent_studio, image_path: img('/studio/2/image?t=1') } : null } : null,
+    performers: (s.performers || []).map(p => ({ disambiguation: '', gender: null, ...p, image_path: img(`/performer/${p.id}/image?t=1${p.nopic ? '&default=true' : ''}`) })) };
+}
+
+createServer(async (req, res) => {
+  const u = new URL(req.url, 'http://' + req.headers.host), base = 'http://' + req.headers.host;
+  let body = ''; for await (const c of req) body += c;
+  const json = (o, code = 200) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+  if (u.pathname === '/test') {
+    if (req.method === 'POST') { const p = JSON.parse(body); const i = scenes.findIndex(s => s.id === p.id); if (i < 0) scenes.push(p); else scenes[i] = { ...scenes[i], ...p }; }
+    return json({ bad, asked, scenes: scenes.length });
+  }
+  if (req.headers.apikey !== KEY) return json({ message: 'no' }, 401);
+  if (/\/(scene|studio|performer)\//.test(u.pathname)) {
+    res.writeHead(200, { 'content-type': 'image/png' });
+    return res.end(u.pathname.startsWith('/scene') ? png(320, 180, [40, 80, 160]) : u.pathname.startsWith('/studio') ? png(200, 60, [200, 60, 60]) : png(100, 150, [60, 160, 90]));
+  }
+  if (u.pathname !== '/graphql') return json({}, 404);
+  asked++;
+  const q = req.method === 'POST' ? JSON.parse(body) : { query: u.searchParams.get('query') };
+  const text = q.query, v = q.variables || {};
+  if (/mutation/.test(text)) { bad.push(text); return json({ errors: [{ message: 'no writing' }] }); }
+  const data = {};
+  if (/version\{version\}/.test(text)) data.version = { version: 'v0.32.0' };
+  let m;
+  if (/findScene\(/.test(text)) { const id = v.id || (m = text.match(/findScene\(id:"?(\d+)/)) && m[1]; const s = scenes.find(s => s.id === id); data.findScene = s ? out(s, base) : null; }
+  if (/findScenes\(/.test(text)) {
+    let list = [...scenes], f = v.s || {};
+    const path = f.path?.value ?? ((m = text.match(/path:\{value:"((?:[^"\\]|\\.)*)"/)) ? JSON.parse('"' + m[1].replace(/\\u0027/g, "'") + '"') : null);
+    if (path !== null && path !== undefined) list = list.filter(s => s.path === path);
+    if (f.updated_at) list = list.filter(s => s.updated_at > f.updated_at.value);
+    if (/sort:"updated_at"/.test(text)) list.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+    const per = /per_page:0/.test(text) ? 0 : /per_page:1[,}]/.test(text) ? 1 : v.f?.per_page ?? 25, page = v.f?.page ?? 1;
+    data.findScenes = { count: list.length, scenes: list.slice((page - 1) * per, page * per).map(s => out(s, base)) };
+  }
+  if (/findPerformer\(/.test(text)) data.findPerformer = null;
+  if (/findPerformers\(/.test(text)) data.findPerformers = { performers: [] };
+  if (/findStudio\(/.test(text)) data.findStudio = null;
+  if (/findStudios\(/.test(text)) data.findStudios = { studios: [] };
+  json({ data });
+}).listen(9999, '0.0.0.0', () => console.log('fake stash on 9999'));

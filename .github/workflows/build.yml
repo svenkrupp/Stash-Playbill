@@ -1,0 +1,51 @@
+name: build
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: build, cancel-in-progress: false }
+env: { DOTNET_CLI_TELEMETRY_OPTOUT: true, DOTNET_NOLOGO: true }
+jobs:
+  build:
+    if: "!startsWith(github.event.head_commit.message, 'manifest:')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Rules and matching
+        run: dotnet run --project tests/Core
+      - name: Build
+        run: dotnet build src -c Release -o out
+      - name: Jellyfin with both plugins and a fake Stash
+        run: |
+          set -e
+          sudo apt-get install -y -q ffmpeg >/dev/null
+          V=$(grep -oP '(?<=<Version>)[^<]+' src/StashPlaybill.csproj)
+          C=$PWD/jf; mkdir -p "$C/config/plugins/Stash Playbill_$V" "$C/config/plugins/Stash (Extended)_1.3.0.0" "$C/config/plugins/configurations" "$C/media"
+          cp out/Jellyfin.Plugin.StashPlaybill.dll "$C/config/plugins/Stash Playbill_$V/"
+          curl -sSfL -o old.zip https://github.com/alysson-souza/Jellyfin.Plugin.Stash/releases/download/v1.3.0.0/Jellyfin.Plugin.Stash.zip
+          unzip -q old.zip -d "$C/config/plugins/Stash (Extended)_1.3.0.0"
+          node tests/server/meta.mjs "$C/config/plugins/Stash (Extended)_1.3.0.0/meta.json" fb7a756d-d694-461a-99eb-2458b44f983f "Stash (Extended)" 1.3.0.0
+          node tests/server/meta.mjs "$C/config/plugins/Stash Playbill_$V/meta.json" 6f0b1f3e-6c0a-4a53-9b0e-3f6f5b2f7c41 "Stash Playbill" "$V"
+          cp tests/server/old-settings.xml "$C/config/plugins/configurations/Jellyfin.Plugin.Stash.xml"
+          node tests/server/fake-stash.mjs > stash.log 2>&1 &
+          sleep 1
+          docker run -d --name jf --network host -v "$C/config:/config" -v "$C/media:/media" jellyfin/jellyfin:12.4
+          MEDIA="$C/media" node tests/server/run.mjs
+      - name: Jellyfin's log
+        if: always()
+        run: docker logs jf 2>&1 | grep -iE "playbill|error|exception|warn" | head -80 || true
+      - name: Pictures of the settings page
+        if: always()
+        continue-on-error: true
+        run: |
+          pip install -q playwright && playwright install --with-deps chromium >/dev/null
+          python3 tests/server/shots.py shots
+          cd shots && git init -q -b shots && git config user.name ci && git config user.email ci@users.noreply.github.com && git add . && git commit -qm "settings page"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" shots
+      - name: Publish a new version
+        run: bash publish.sh
+        env: { GH_TOKEN: "${{ github.token }}" }

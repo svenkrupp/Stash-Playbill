@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Stash Playbill</title></head>
+<body>
+<div id="PlaybillPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-select,emby-checkbox,emby-button,emby-textarea">
+<style>
+#PlaybillPage .pb { max-width: 54em; }
+#PlaybillPage .pb-card { background: rgba(127,127,127,.12); border-radius: .6em; padding: 1em 1.2em; margin: 0 0 1em; }
+#PlaybillPage .pb-card h3 { margin: 0 0 .5em; }
+#PlaybillPage .pb-row { display: flex; flex-wrap: wrap; gap: .6em; align-items: center; }
+#PlaybillPage .pb-row button { margin: 0; }
+#PlaybillPage .pb-dim { opacity: .7; }
+#PlaybillPage .pb-warn { color: #ffb74d; }
+#PlaybillPage .pb-bar { height: .3em; border-radius: 1em; background: rgba(127,127,127,.3); overflow: hidden; margin: .8em 0 0; }
+#PlaybillPage .pb-bar i { display: block; height: 100%; background: #00a4dc; width: 0; transition: width .4s; }
+#PlaybillPage details.pb-card > summary { cursor: pointer; font-size: 1.15em; font-weight: 600; }
+#PlaybillPage details.pb-card[open] > summary { margin-bottom: 1em; }
+#PlaybillPage details.pb-in { margin: .7em 0 0; }
+#PlaybillPage details.pb-in > summary { cursor: pointer; }
+#PlaybillPage .pb-list { margin: .5em 0 0; max-height: 24em; overflow: auto; overflow-wrap: anywhere; font-size: .92em; }
+#PlaybillPage .pb-list > div { padding: .5em 0; border-top: 1px solid rgba(127,127,127,.25); }
+#PlaybillPage .pb-nums { display: flex; flex-wrap: wrap; gap: .3em 1.4em; margin: .4em 0 0; }
+#PlaybillPage .pb-nums b { font-size: 1.25em; }
+#PlaybillPage del { opacity: .6; }
+#PlaybillPage ins { text-decoration: none; color: #81c784; }
+#PlaybillPage textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+#PlaybillPage .pb-save { position: sticky; bottom: 0; z-index: 5; display: flex; gap: .8em; align-items: center; justify-content: space-between; background: #26415c; color: #fff; border-radius: .6em; padding: .7em 1em; margin: 0 0 1em; }
+#PlaybillPage .pb-save button { margin: 0; }
+#PlaybillPage .checkboxContainer { margin-bottom: .8em; }
+</style>
+<div data-role="content"><div class="content-primary"><form id="pb-form" class="pb">
+  <h2 class="sectionTitle">Stash Playbill</h2>
+
+  <div class="pb-card">
+    <div class="checkboxContainer checkboxContainer-withDescription">
+      <label class="emby-checkbox-label"><input id="Enabled" type="checkbox" is="emby-checkbox" /><span>Keep Jellyfin the same as Stash</span></label>
+      <div class="fieldDescription checkboxFieldDescription">Changes in Stash show up here within a few minutes, also when Jellyfin had the file first. To keep your own text on a title, lock that field in Jellyfin.</div>
+    </div>
+    <div class="pb-row">
+      <button id="pb-preview" is="emby-button" type="button" class="raised"><span>Preview</span></button>
+      <button id="pb-run" is="emby-button" type="button" class="raised"><span>Run now</span></button>
+      <span id="pb-state" class="pb-dim" role="status"></span>
+    </div>
+    <div id="pb-bar" class="pb-bar hide"><i></i></div>
+    <div id="pb-older" class="fieldDescription hide">The older Stash plugin is still on. That works: it fills a title first, Playbill puts it right after.</div>
+  </div>
+
+  <div id="pb-report"></div>
+
+  <details class="pb-card" id="pb-conn"><summary>Connection</summary>
+    <div class="inputContainer"><label class="inputLabel inputLabelUnfocused" for="StashUrl">Stash address</label>
+      <input id="StashUrl" type="text" is="emby-input" placeholder="http://10.0.0.5:9999" /></div>
+    <div class="inputContainer"><label class="inputLabel inputLabelUnfocused" for="StashApiKey">API key</label>
+      <input id="StashApiKey" type="password" is="emby-input" autocomplete="new-password" />
+      <div class="fieldDescription">In Stash under Settings &gt; Security. Empty if Stash has no password.</div></div>
+    <div class="pb-row"><button id="pb-test" is="emby-button" type="button" class="raised"><span>Test</span></button><span id="pb-tested" role="status"></span></div>
+    <details class="pb-in"><summary>Jellyfin and Stash see different paths</summary>
+      <div class="inputContainer" style="margin-top:1em"><label class="inputLabel inputLabelUnfocused" for="PathJellyfin">Path in Jellyfin starts with</label><input id="PathJellyfin" type="text" is="emby-input" /></div>
+      <div class="inputContainer"><label class="inputLabel inputLabelUnfocused" for="PathStash">The same place in Stash</label><input id="PathStash" type="text" is="emby-input" /></div>
+    </details>
+  </details>
+
+  <details class="pb-card"><summary>Which titles</summary>
+    <div id="pb-libs"></div>
+    <div class="fieldDescription" style="margin-bottom:1em">None ticked: every library with files Stash knows. Others are never touched.</div>
+    <div class="selectContainer"><label class="selectLabel" for="ReadyWhen">A title is ready when Stash</label>
+      <select is="emby-select" id="ReadyWhen"><option value="HasInfo">has a title and a studio or performer</option><option value="Organized">has it marked organized</option></select>
+      <div class="fieldDescription">Until then Jellyfin leaves it as it is, and Playbill keeps looking.</div></div>
+    <div class="inputContainer"><label class="inputLabel inputLabelUnfocused" for="EveryMinutes">Look for changes every (minutes)</label>
+      <input id="EveryMinutes" type="number" min="1" max="1440" is="emby-input" />
+      <div class="fieldDescription">One small question to Stash. Everything is compared once a day, at the time under Dashboard &gt; Scheduled Tasks.</div></div>
+  </details>
+
+  <details class="pb-card" open><summary>People</summary>
+    <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="HideMen" type="checkbox" is="emby-checkbox" /><span>Leave out men</span></label></div>
+    <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="HideTransMen" type="checkbox" is="emby-checkbox" /><span>Leave out trans men</span></label></div>
+    <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="HideDirectors" type="checkbox" is="emby-checkbox" /><span>Leave out directors</span></label></div>
+    <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="AddDisambiguation" type="checkbox" is="emby-checkbox" /><span>Add Stash's extra note to names that exist twice</span></label></div>
+    <div class="inputContainer"><label class="inputLabel inputLabelUnfocused" for="HidePeople">Always leave out (one name per line)</label><textarea id="HidePeople" is="emby-textarea" rows="2" class="emby-textarea"></textarea></div>
+    <div class="inputContainer"><label class="inputLabel inputLabelUnfocused" for="AlwaysShowPeople">Always show (one name per line)</label><textarea id="AlwaysShowPeople" is="emby-textarea" rows="2" class="emby-textarea"></textarea></div>
+  </details>
+
+  <details class="pb-card"><summary>Studios and tags</summary>
+    <div class="selectContainer"><label class="selectLabel" for="StudioStyle">Studio</label>
+      <select is="emby-select" id="StudioStyle"><option value="Both">Network and studio</option><option value="StudioOnly">Studio only</option><option value="NetworkOnly">Network only</option></select></div>
+    <div class="selectContainer"><label class="selectLabel" for="TagStyle">Stash tags become</label>
+      <select is="emby-select" id="TagStyle"><option value="Tags">Tags</option><option value="Genres">Genres</option><option value="None">Nothing</option></select></div>
+    <div class="inputContainer"><label class="inputLabel inputLabelUnfocused" for="HideTags">Tags to leave out (one per line)</label><textarea id="HideTags" is="emby-textarea" rows="2" class="emby-textarea"></textarea></div>
+    <div class="inputContainer"><label class="inputLabel inputLabelUnfocused" for="ContentRating">Content rating for titles without one</label><input id="ContentRating" type="text" is="emby-input" /></div>
+  </details>
+
+  <details class="pb-card"><summary>Pictures</summary>
+    <div class="fieldDescription" style="margin-bottom:1em">Only empty places are filled. Pictures that are there always stay.</div>
+    <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="FillBackdrop" type="checkbox" is="emby-checkbox" /><span>Backdrop, from the scene's screenshot</span></label></div>
+    <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="FillLogo" type="checkbox" is="emby-checkbox" /><span>Logo, from the studio</span></label></div>
+    <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="FillPeople" type="checkbox" is="emby-checkbox" /><span>Performer photos (not Stash's grey silhouettes)</span></label></div>
+    <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="FillPoster" type="checkbox" is="emby-checkbox" /><span>Poster, from the scene's screenshot</span></label></div>
+  </details>
+
+  <div id="pb-save" class="pb-save hide"><span>Not saved yet</span><button is="emby-button" type="submit" class="raised button-submit"><span>Save</span></button></div>
+</form></div></div>
+<script type="text/javascript">
+(function () {
+  var page = document.querySelector('#PlaybillPage');
+  var id = '6f0b1f3e-6c0a-4a53-9b0e-3f6f5b2f7c41';
+  var $ = function (x) { return page.querySelector('#' + x); };
+  var checks = ['Enabled', 'HideMen', 'HideTransMen', 'HideDirectors', 'AddDisambiguation', 'FillBackdrop', 'FillLogo', 'FillPeople', 'FillPoster'];
+  var texts = ['StashUrl', 'StashApiKey', 'PathJellyfin', 'PathStash', 'ReadyWhen', 'EveryMinutes', 'HidePeople', 'AlwaysShowPeople', 'StudioStyle', 'TagStyle', 'HideTags', 'ContentRating'];
+  var config = null, timer = null, wasBusy = false, libsDrawn = false;
+
+  function el(tag, text, cls) { var e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
+  function num(n) { return Number(n || 0).toLocaleString(); }
+  function call(path, type, body) {
+    var o = { url: ApiClient.getUrl('StashPlaybill/' + path), type: type || 'GET', dataType: 'json' };
+    if (body) { o.data = JSON.stringify(body); o.contentType = 'application/json'; }
+    return ApiClient.ajax(o);
+  }
+  function dirty(on) { $('pb-save').classList.toggle('hide', !on); }
+  function when(t) { return t ? new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; }
+
+  function fold(title, rows, draw) {
+    var d = el('details', undefined, 'pb-in');
+    d.append(el('summary', title));
+    // drawn when opened: these lists can be long
+    d.addEventListener('toggle', function () {
+      if (!d.open || d.children.length > 1) return;
+      var box = el('div', undefined, 'pb-list');
+      rows.forEach(function (r) { box.append(draw(r)); });
+      d.append(box);
+    });
+    return d;
+  }
+
+  function line(text) { return el('div', text); }
+
+  function example(x) {
+    var d = el('div');
+    d.append(el('b', x.title));
+    x.changes.forEach(function (c) {
+      var p = el('div');
+      p.append(el('span', c.field + ': ', 'pb-dim'));
+      if (c.before) p.append(el('del', c.before.slice(0, 300)), ' → ');
+      p.append(el('ins', c.after ? c.after.slice(0, 300) : '(nothing)'));
+      d.append(p);
+    });
+    return d;
+  }
+
+  function report(r, title, preview) {
+    var card = el('div', undefined, 'pb-card');
+    card.append(el('h3', title));
+    if (r.error) { card.append(el('div', r.error, 'pb-warn')); return card; }
+    var nums = el('div', undefined, 'pb-nums');
+    [[r.changed, preview ? 'would change' : 'changed'], [r.same, 'already right'], [r.notInStash, 'not in Stash'], [r.notReady, 'not ready'], [r.locked, 'locked'], [r.pictures, 'pictures added'], [r.failed, 'failed']].forEach(function (n, i) {
+      if (i > 1 && !n[0]) return;
+      var s = el('span'); s.append(el('b', num(n[0])), ' ' + n[1]); nums.append(s);
+    });
+    card.append(nums);
+    card.append(el('div', (r.libraries.length ? r.libraries.join(', ') + ' · ' : '') + num(r.titles) + ' titles · ' + when(r.finished), 'fieldDescription'));
+    var fields = Object.keys(r.fields);
+    if (fields.length) card.append(el('div', fields.map(function (f) { return f + ' ' + num(r.fields[f]); }).join(' · '), 'fieldDescription'));
+    if (r.examples.length) card.append(fold((preview ? 'What would change' : 'What changed') + (r.changed > r.examples.length ? ' (first ' + r.examples.length + ')' : ''), r.examples, example));
+    var left = Object.keys(r.leftOut);
+    if (left.length) card.append(fold('Left out: ' + num(left.length) + ' names', left, function (n) { return line(n + ' · ' + num(r.leftOut[n])); }));
+    var none = Object.keys(r.noGender);
+    if (none.length) card.append(fold('Stash has no gender for ' + num(none.length) + ' performers (shown)', none, function (n) { return line(n + ' · ' + num(r.noGender[n])); }));
+    if (r.waiting.length) card.append(fold('Waiting for Stash: ' + num(r.notInStash + r.notReady), r.waiting, function (w) { return line(w.file.split('/').pop() + ' · ' + w.why); }));
+    return card;
+  }
+
+  function show(s) {
+    var busy = !!s.busy;
+    $('pb-bar').classList.toggle('hide', !busy || s.busy === 'quick');
+    $('pb-bar').firstElementChild.style.width = Math.round(s.progress * 100) + '%';
+    $('pb-preview').disabled = $('pb-run').disabled = busy;
+    $('pb-older').classList.toggle('hide', !s.olderPlugin);
+    var last = s.quick || s.full;
+    $('pb-state').textContent = busy ? (s.busy === 'preview' ? 'Comparing, nothing is changed…' : 'Working…') : config && config.Enabled && last ? 'Last look: ' + when(last.finished) + (last.error ? ' (' + last.error + ')' : '') : config && !config.Enabled ? 'Off. Try Preview first, it changes nothing.' : '';
+    if (!libsDrawn && config) {
+      libsDrawn = true;
+      $('pb-libs').replaceChildren.apply($('pb-libs'), s.libraries.map(function (l) {
+        var box = el('div', undefined, 'checkboxContainer');
+        box.innerHTML = '<label class="emby-checkbox-label"><input type="checkbox" is="emby-checkbox" class="pb-lib" /><span></span></label>';
+        box.querySelector('span').textContent = l.name;
+        var i = box.querySelector('input'); i.value = l.id; i.checked = (config.Libraries || []).indexOf(l.id) >= 0;
+        return box;
+      }));
+    }
+    var cards = [];
+    if (s.preview && !(s.full && s.full.finished > s.preview.finished)) cards.push(report(s.preview, 'Preview: nothing was changed', true));
+    if (s.change && !(s.full && s.full.finished > s.change.finished)) cards.push(report(s.change, 'Last change from Stash'));
+    if (s.full) cards.push(report(s.full, 'Last full check'));
+    // don't fold a list that's being read
+    var key = JSON.stringify([s.preview && s.preview.finished, s.change && s.change.finished, s.full && s.full.finished]);
+    if ($('pb-report').dataset.key !== key) { $('pb-report').dataset.key = key; $('pb-report').replaceChildren.apply($('pb-report'), cards); }
+    clearTimeout(timer);
+    if (page.isConnected && !page.classList.contains('hide')) timer = setTimeout(refresh, busy ? 1000 : 10000);
+    wasBusy = busy;
+  }
+  function refresh() { return call('Status').then(show, function () { clearTimeout(timer); timer = setTimeout(refresh, 10000); }); }
+
+  function save() {
+    checks.forEach(function (k) { config[k] = $(k).checked; });
+    texts.forEach(function (k) { config[k] = k === 'EveryMinutes' ? Math.max(1, parseInt($(k).value, 10) || 5) : $(k).value; });
+    if (libsDrawn) config.Libraries = Array.prototype.filter.call(page.querySelectorAll('.pb-lib'), function (i) { return i.checked; }).map(function (i) { return i.value; });
+    return ApiClient.updatePluginConfiguration(id, config).then(function (r) { dirty(false); return r; });
+  }
+  // what's on the page is what gets checked
+  function start(path) {
+    $('pb-state').textContent = 'Starting…';
+    (($('pb-save').classList.contains('hide')) ? Promise.resolve() : save()).then(function () { return call(path, 'POST'); }).then(function (r) {
+      if (!r.ok) { $('pb-state').textContent = r.text; }
+      setTimeout(refresh, 400);
+    }, function () { $('pb-state').textContent = 'That didn\'t work. Look in Jellyfin\'s log.'; });
+  }
+
+  page.addEventListener('pageshow', function () {
+    Dashboard.showLoadingMsg();
+    libsDrawn = false;
+    ApiClient.getPluginConfiguration(id).then(function (c) {
+      config = c;
+      checks.forEach(function (k) { $(k).checked = !!c[k]; });
+      texts.forEach(function (k) { $(k).value = c[k] === undefined || c[k] === null ? '' : c[k]; });
+      if (!c.StashApiKey) $('pb-conn').open = true;
+      dirty(false);
+      return refresh();
+    }).finally(function () { Dashboard.hideLoadingMsg(); });
+  });
+  page.addEventListener('pagehide', function () { clearTimeout(timer); });
+  $('pb-form').addEventListener('input', function () { dirty(true); });
+  $('pb-form').addEventListener('change', function () { dirty(true); });
+  $('pb-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    save().then(function (r) { Dashboard.processPluginConfigurationUpdateResult(r); refresh(); });
+    return false;
+  });
+  $('pb-preview').addEventListener('click', function () { start('Preview'); });
+  $('pb-run').addEventListener('click', function () { start('Run'); });
+  $('pb-test').addEventListener('click', function () {
+    $('pb-tested').textContent = 'Asking…';
+    call('Test', 'POST', { Url: $('StashUrl').value, Key: $('StashApiKey').value }).then(function (r) {
+      $('pb-tested').textContent = r.text; $('pb-tested').className = r.ok ? '' : 'pb-warn';
+    }, function () { $('pb-tested').textContent = 'That didn\'t work.'; });
+  });
+})();
+</script>
+</div>
+</body>
+</html>
