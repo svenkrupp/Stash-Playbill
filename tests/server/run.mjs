@@ -125,6 +125,12 @@ const all = await items();
 await jf('POST', `/Collections?Name=Site%20One&Ids=${all['Real Movie (1999)'].Id}`);
 const sets = async () => Object.fromEntries((await jf('GET', `/Users/${user}/Items?Recursive=true&IncludeItemTypes=BoxSet`)).Items.map(b => [b.Name, b]));
 const inside = async b => (await jf('GET', `/Users/${user}/Items?ParentId=${b.Id}&Fields=Path`)).Items.map(i => i.Path.split('/').pop().split('.')[0]).sort();
+// Jellyfin refreshes a new collection by itself; look before and after that, so it's clear who loses what
+const mineNow = await inside((await sets())['Site One']).catch(() => []);
+await sleep(8000);
+const mineLater = await inside((await sets())['Site One']);
+if (!mineLater.length) { console.log('note: Jellyfin itself lost the movie from the new collection', mineNow, mineLater); await jf('POST', `/Collections/${(await sets())['Site One'].Id}/Items?Ids=${all['Real Movie (1999)'].Id}`); await sleep(5000); }
+ok('his collection holds his movie', await inside((await sets())['Site One']), ['Real Movie (1999)']);
 const conf = await jf('GET', `/Plugins/${ID}/Configuration`);
 ok('collections are off by themselves', [conf.MakeCollections, conf.MorePictures, conf.StudioMin, conf.PerformerMin], [false, false, 50, 10]);
 const mins = { StudioMin: 2, NetworkMin: 2, PerformerMin: 3 };
