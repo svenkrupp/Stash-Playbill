@@ -39,6 +39,8 @@ public sealed class PlaybillController(SyncEngine engine, SyncState state, ILibr
         quick = state.Data.LastQuick,
         change = state.Data.LastChange,
         preview = state.Data.LastPreview,
+        collections = state.Data.LastCollections,
+        pictures = state.Data.LastPictures,
     });
 
     [HttpPost("Test")]
@@ -74,6 +76,15 @@ public sealed class PlaybillController(SyncEngine engine, SyncState state, ILibr
             try
             {
                 await engine.RunAsync(kind, null, CancellationToken.None).ConfigureAwait(false);
+                if (kind == RunKind.Full && Plugin.Instance.Configuration.MakeCollections)
+                {
+                    await engine.RunAsync(RunKind.Collections, null, CancellationToken.None).ConfigureAwait(false);
+                }
+
+                if (kind == RunKind.Full && Plugin.Instance.Configuration.MorePictures)
+                {
+                    await engine.RunAsync(RunKind.Pictures, null, CancellationToken.None).ConfigureAwait(false);
+                }
             }
             catch (Exception e)
             {

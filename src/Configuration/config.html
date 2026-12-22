@@ -26,6 +26,12 @@
 #PlaybillPage textarea { width: 100%; box-sizing: border-box; resize: vertical; }
 #PlaybillPage .pb-save { position: sticky; bottom: 0; z-index: 5; display: flex; gap: .8em; align-items: center; justify-content: space-between; background: #26415c; color: #fff; border-radius: .6em; padding: .7em 1em; margin: 0 0 1em; }
 #PlaybillPage .pb-save button { margin: 0; }
+#PlaybillPage .pb-pair { display: flex; align-items: center; justify-content: space-between; gap: 1em; margin: 0 0 .7em; max-width: 32em; }
+#PlaybillPage .pb-pair .checkboxContainer { margin: 0; }
+#PlaybillPage .pb-pair > label { display: flex; align-items: center; gap: .6em; white-space: nowrap; }
+#PlaybillPage .pb-pair input[type=number] { width: 4.6em; }
+#PlaybillPage .pb-sub { padding-left: 1.6em; }
+#PlaybillPage details.pb-card h3 { margin: 1.2em 0 .8em; font-size: 1em; }
 #PlaybillPage .checkboxContainer { margin-bottom: .8em; }
 </style>
 <div data-role="content"><div class="content-primary"><form id="pb-form" class="pb">
@@ -89,12 +95,35 @@
     <div class="inputContainer"><label class="inputLabel inputLabelUnfocused" for="ContentRating">Content rating for titles without one</label><input id="ContentRating" type="text" is="emby-input" /></div>
   </details>
 
+  <details class="pb-card"><summary>Collections</summary>
+    <div class="checkboxContainer checkboxContainer-withDescription"><label class="emby-checkbox-label"><input id="MakeCollections" type="checkbox" is="emby-checkbox" /><span>Make collections and keep them up to date</span></label>
+      <div class="fieldDescription checkboxFieldDescription">Preview shows the list first. A collection that already has the name is used, not doubled, and nothing is taken out of it. Collections never get deleted.</div></div>
+    <div class="pb-pair"><div class="checkboxContainer"><label class="emby-checkbox-label"><input id="StudioCollections" type="checkbox" is="emby-checkbox" /><span>From studios</span></label></div>
+      <label><input id="StudioMin" type="number" min="1" is="emby-input" placeholder="any" /><span>videos or more</span></label></div>
+    <div class="pb-pair"><div class="checkboxContainer"><label class="emby-checkbox-label"><input id="NetworkCollections" type="checkbox" is="emby-checkbox" /><span>From networks</span></label></div>
+      <label><input id="NetworkMin" type="number" min="1" is="emby-input" placeholder="any" /><span>videos or more</span></label></div>
+    <div class="pb-pair"><div class="checkboxContainer"><label class="emby-checkbox-label"><input id="PerformerCollections" type="checkbox" is="emby-checkbox" /><span>From performers</span></label></div>
+      <label><input id="PerformerMin" type="number" min="1" is="emby-input" placeholder="any" /><span>videos or more</span></label></div>
+    <div class="fieldDescription" style="margin-bottom:1em">Whoever is left out under People gets no collection either.</div>
+    <div class="inputContainer"><label class="inputLabel inputLabelUnfocused" for="SkipCollections">Names that never get a collection (one per line)</label><textarea id="SkipCollections" is="emby-textarea" rows="2" class="emby-textarea"></textarea></div>
+  </details>
+
   <details class="pb-card"><summary>Pictures</summary>
     <div class="fieldDescription" style="margin-bottom:1em">Only empty places are filled. Pictures that are there always stay.</div>
+    <h3>On titles</h3>
     <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="FillBackdrop" type="checkbox" is="emby-checkbox" /><span>Backdrop, from the scene's screenshot</span></label></div>
     <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="FillLogo" type="checkbox" is="emby-checkbox" /><span>Logo, from the studio</span></label></div>
     <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="FillPeople" type="checkbox" is="emby-checkbox" /><span>Performer photos (not Stash's grey silhouettes)</span></label></div>
     <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="FillPoster" type="checkbox" is="emby-checkbox" /><span>Poster, from the scene's screenshot</span></label></div>
+    <h3>On collections, studios and people</h3>
+    <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="MorePictures" type="checkbox" is="emby-checkbox" /><span>Fill these too</span></label></div>
+    <div class="pb-sub">
+      <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="PicCollectionPoster" type="checkbox" is="emby-checkbox" /><span>Collection posters</span></label></div>
+      <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="PicCollectionBackdrop" type="checkbox" is="emby-checkbox" /><span>Collection backdrops</span></label></div>
+      <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="PicStudio" type="checkbox" is="emby-checkbox" /><span>Studio and network logos</span></label></div>
+      <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="PicPersonBackdrop" type="checkbox" is="emby-checkbox" /><span>Performer backdrops</span></label></div>
+      <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="PicEverything" type="checkbox" is="emby-checkbox" /><span>Collections and actors of normal movies too</span></label></div>
+    </div>
   </details>
 
   <div id="pb-save" class="pb-save hide"><span>Not saved yet</span><button is="emby-button" type="submit" class="raised button-submit"><span>Save</span></button></div>
@@ -104,8 +133,9 @@
   var page = document.querySelector('#PlaybillPage');
   var id = '6f0b1f3e-6c0a-4a53-9b0e-3f6f5b2f7c41';
   var $ = function (x) { return page.querySelector('#' + x); };
-  var checks = ['Enabled', 'HideMen', 'HideTransMen', 'HideDirectors', 'AddDisambiguation', 'FillBackdrop', 'FillLogo', 'FillPeople', 'FillPoster'];
-  var texts = ['StashUrl', 'StashApiKey', 'PathJellyfin', 'PathStash', 'ReadyWhen', 'EveryMinutes', 'HidePeople', 'AlwaysShowPeople', 'StudioStyle', 'TagStyle', 'HideTags', 'ContentRating'];
+  var checks = ['Enabled', 'HideMen', 'HideTransMen', 'HideDirectors', 'AddDisambiguation', 'FillBackdrop', 'FillLogo', 'FillPeople', 'FillPoster', 'MakeCollections', 'StudioCollections', 'NetworkCollections', 'PerformerCollections', 'MorePictures', 'PicCollectionPoster', 'PicCollectionBackdrop', 'PicStudio', 'PicPersonBackdrop', 'PicEverything'];
+  var texts = ['StashUrl', 'StashApiKey', 'PathJellyfin', 'PathStash', 'ReadyWhen', 'EveryMinutes', 'HidePeople', 'AlwaysShowPeople', 'StudioStyle', 'TagStyle', 'HideTags', 'ContentRating', 'SkipCollections'];
+  var mins = ['StudioMin', 'NetworkMin', 'PerformerMin'];
   var config = null, timer = null, wasBusy = false, libsDrawn = false;
 
   function el(tag, text, cls) { var e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
@@ -160,11 +190,43 @@
     var fields = Object.keys(r.fields);
     if (fields.length) card.append(el('div', fields.map(function (f) { return f + ' ' + num(r.fields[f]); }).join(' · '), 'fieldDescription'));
     if (r.examples.length) card.append(fold((preview ? 'What would change' : 'What changed') + (r.changed > r.examples.length ? ' (' + r.examples.length + ' of ' + num(r.changed) + ')' : ''), r.examples, example));
+    collections(card, r, preview);
+    var filled = Object.keys(r.filled);
+    if (filled.length) card.append(fold('Pictures ' + (preview ? 'that can be filled: ' : 'filled: ') + num(filled.reduce(function (n, k) { return n + r.filled[k]; }, 0)), filled, function (k) { return line(k + ' · ' + num(r.filled[k])); }));
     var left = Object.keys(r.leftOut);
     if (left.length) card.append(fold('Left out: ' + num(left.length) + (left.length === 1 ? ' name' : ' names'), left, function (n) { return line(n + ' · ' + num(r.leftOut[n])); }));
     var none = Object.keys(r.noGender);
     if (none.length) card.append(fold('Stash has no gender for ' + num(none.length) + (none.length === 1 ? ' performer (shown)' : ' performers (shown)'), none, function (n) { return line(n + ' · ' + num(r.noGender[n])); }));
     if (r.waiting.length) card.append(fold('Waiting for Stash: ' + num(r.notInStash + r.notReady), r.waiting, function (w) { return line(w.file.split('/').pop() + ' · ' + w.why); }));
+    return card;
+  }
+
+  function collections(card, r, preview) {
+    if (!r.collections.length) return;
+    var made = r.collections.filter(function (c) { return c.new; });
+    var grown = r.collections.filter(function (c) { return !c.new && (c.added || c.removed); });
+    var rest = r.collections.filter(function (c) { return !c.new && !c.added && !c.removed; });
+    var draw = function (c) {
+      var t = c.name + ' · ' + c.kind + ' · ' + num(c.titles) + (c.titles === 1 ? ' video' : ' videos');
+      if (!c.new && c.added) t += ', ' + num(c.added) + ' added';
+      if (c.removed) t += ', ' + num(c.removed) + ' taken out';
+      if (c.others) t += ', plus ' + num(c.others) + ' of your own';
+      return line(t);
+    };
+    if (made.length) card.append(fold((preview ? 'Collections to make: ' : 'Collections made: ') + num(made.length), made, draw));
+    if (grown.length) card.append(fold((preview ? 'Collections that would change: ' : 'Collections changed: ') + num(grown.length), grown, draw));
+    if (rest.length) card.append(fold('Collections already right: ' + num(rest.length), rest, draw));
+  }
+
+  function small(r, title) {
+    var card = el('div', undefined, 'pb-card');
+    card.append(el('h3', title));
+    if (r.error) { card.append(el('div', r.error, 'pb-warn')); return card; }
+    collections(card, r, false);
+    Object.keys(r.filled).forEach(function (k) { card.append(line(k + ' · ' + num(r.filled[k]))); });
+    if (!r.collections.length && !Object.keys(r.filled).length) card.append(line('Nothing to do.'));
+    if (r.failed) card.append(el('div', num(r.failed) + ' failed, see Jellyfin\'s log', 'pb-warn'));
+    card.append(el('div', when(r.finished), 'fieldDescription'));
     return card;
   }
 
@@ -190,8 +252,10 @@
     if (s.preview && !(s.full && s.full.finished > s.preview.finished)) cards.push(report(s.preview, 'Preview: nothing was changed', true));
     if (s.change && !(s.full && s.full.finished > s.change.finished)) cards.push(report(s.change, 'Last change from Stash'));
     if (s.full) cards.push(report(s.full, 'Last full check'));
+    if (s.collections) cards.push(small(s.collections, 'Collections'));
+    if (s.pictures) cards.push(small(s.pictures, 'Pictures on collections, studios and people'));
     // don't fold a list that's being read
-    var key = JSON.stringify([s.preview && s.preview.finished, s.change && s.change.finished, s.full && s.full.finished]);
+    var key = JSON.stringify([s.preview && s.preview.finished, s.change && s.change.finished, s.full && s.full.finished, s.collections && s.collections.finished, s.pictures && s.pictures.finished]);
     if ($('pb-report').dataset.key !== key) { $('pb-report').dataset.key = key; $('pb-report').replaceChildren.apply($('pb-report'), cards); }
     clearTimeout(timer);
     if (page.isConnected && !page.classList.contains('hide')) timer = setTimeout(refresh, busy ? 1000 : 10000);
@@ -202,6 +266,7 @@
   function save() {
     checks.forEach(function (k) { config[k] = $(k).checked; });
     texts.forEach(function (k) { config[k] = k === 'EveryMinutes' ? Math.max(1, parseInt($(k).value, 10) || 5) : $(k).value; });
+    mins.forEach(function (k) { var n = parseInt($(k).value, 10); config[k] = n > 1 ? n : 0; });
     if (libsDrawn) config.Libraries = Array.prototype.filter.call(page.querySelectorAll('.pb-lib'), function (i) { return i.checked; }).map(function (i) { return i.value; });
     return ApiClient.updatePluginConfiguration(id, config).then(function (r) { dirty(false); return r; });
   }
@@ -221,6 +286,7 @@
       config = c;
       checks.forEach(function (k) { $(k).checked = !!c[k]; });
       texts.forEach(function (k) { $(k).value = c[k] === undefined || c[k] === null ? '' : c[k]; });
+      mins.forEach(function (k) { $(k).value = c[k] > 1 ? c[k] : ''; });
       if (!c.StashApiKey) $('pb-conn').open = true;
       dirty(false);
       return refresh();

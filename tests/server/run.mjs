@@ -108,11 +108,50 @@ await stash({ id: '10', path: '/media/Other/Site One/fourth.mp4', title: 'Fourth
 await scan();
 await until('a new file ends up right', async () => { const i = await get('fourth'); return i?.Name === 'Fourth Scene' && people(i).join() === 'Actor:Anna Ax'; });
 
+// collections: one is there already with a movie of his own in it
+const all = await items();
+await jf('POST', `/Collections?Name=Site%20One&Ids=${all['Real Movie (1999)'].Id}`);
+const sets = async () => Object.fromEntries((await jf('GET', `/Users/${user}/Items?Recursive=true&IncludeItemTypes=BoxSet`)).Items.map(b => [b.Name, b]));
+const inside = async b => (await jf('GET', `/Users/${user}/Items?ParentId=${b.Id}&Fields=Path`)).Items.map(i => i.Path.split('/').pop().split('.')[0]).sort();
+const conf = await jf('GET', `/Plugins/${ID}/Configuration`);
+ok('collections are off by themselves', [conf.MakeCollections, conf.MorePictures, conf.StudioMin, conf.PerformerMin], [false, false, 50, 10]);
+const mins = { StudioMin: 2, NetworkMin: 2, PerformerMin: 3 };
+await jf('POST', `/Plugins/${ID}/Configuration`, { ...conf, ...mins }); await sleep(3000); await idle();
+await jf('POST', '/StashPlaybill/Preview'); await sleep(1500); await idle();
+s = await jf('GET', '/StashPlaybill/Status');
+const plan = s.preview.collections.map(c => [c.name, c.kind, c.titles, c.new, c.added, c.others]).sort();
+ok('preview lists the collections', plan, [['Anna Ax', 'performer', 3, true, 3, 0], ['Big Network', 'network', 2, true, 2, 0], ['Site One', 'studio', 3, false, 3, 1]]);
+ok('preview counts pictures', s.preview.filled['studio logos'] >= 2 && s.preview.filled['performer backdrops'] === 2, true);
+ok('preview made none', Object.keys(await sets()), ['Site One']);
+await jf('POST', `/Plugins/${ID}/Configuration`, { ...conf, ...mins, MakeCollections: true, MorePictures: true });
+await until('collections and pictures run by themselves', async () => { const x = await jf('GET', '/StashPlaybill/Status'); return x.collections && x.pictures && !x.busy; }, 90);
+s = await jf('GET', '/StashPlaybill/Status');
+console.log(JSON.stringify([s.collections.collections, s.pictures.filled, s.collections.failed, s.pictures.failed]));
+let b = await sets();
+ok('three collections, none double', Object.keys(b).sort(), ['Anna Ax', 'Big Network', 'Site One']);
+ok('his own movie stays in', await inside(b['Site One']), ['Real Movie (1999)', 'first', 'fourth', 'second']);
+ok('the network has its titles', await inside(b['Big Network']), ['first', 'fourth']);
+ok('no man has a collection', !b['Bob Bee'], true);
+await sleep(4000); b = await sets();
+ok('all have a poster or backdrop', Object.values(b).map(x => x.BackdropImageTags.length), [1, 1, 1]);
+const pic = async (id, type) => { const r = await fetch(`${JF}/Items/${id}/Images/${type}`); return r.ok ? (await r.arrayBuffer()).byteLength > 500 : false; };
+const st = Object.fromEntries((await jf('GET', `/Studios?userId=${user}`)).Items.map(x => [x.Name, x]));
+ok('studio cards, from a png and an svg', [await pic(st['Site One'].Id, 'Thumb'), await pic(st['Big Network'].Id, 'Thumb')], [true, true]);
+ok('performer backdrop', (await full(first.People.find(p => p.Name === 'Anna Ax'))).BackdropImageTags.length, 1);
+ok('nothing failed', [s.collections.failed, s.pictures.failed], [0, 0]);
+// a title that changes studio leaves the one made here, not the one that was there
+await stash({ id: '7', studio: { name: 'Site Two' } });
+await until('the studio follows', async () => studios(await get('first')).join() === 'Site Two');
+await jf('POST', '/StashPlaybill/Run'); await sleep(2000); await idle(); await sleep(2000); await idle(); await sleep(2000); await idle();
+b = await sets();
+ok('taken out of our own collection', await inside(b['Big Network']), ['fourth']);
+ok('left in the older one', (await inside(b['Site One'])).includes('first'), true);
+
 // nothing left to do, nothing touched that isn't ours
 await jf('POST', '/StashPlaybill/Run'); await sleep(1500); await idle();
 s = await jf('GET', '/StashPlaybill/Status');
 ok('a second full check changes nothing', [s.full.changed, s.full.failed, s.full.same], [0, 0, 4]);
-const clean = x => { const o = JSON.parse(x); delete o.UserData; delete o.Etag; delete o.DateLastMediaAdded; return o; };
+const clean = x => { const o = JSON.parse(x); delete o.UserData; delete o.Etag; delete o.DateLastMediaAdded; delete o.ParentLogoItemId; return o; };
 ok('the movie library was never touched', clean(JSON.stringify(await get('Real Movie (1999)'))), clean(movieBefore));
 const t = await (await fetch(STASH + '/test')).json();
 ok('nothing was written to Stash', t.bad, []);

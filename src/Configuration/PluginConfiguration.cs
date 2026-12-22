@@ -54,6 +54,49 @@ public class PluginConfiguration : BasePluginConfiguration
 
     public bool FillPeople { get; set; } = true;
 
+    /// <summary>Gets or sets a value indicating whether collections are made and kept up to date.</summary>
+    public bool MakeCollections { get; set; }
+
+    public bool StudioCollections { get; set; } = true;
+
+    /// <summary>Gets or sets how many titles a studio needs. 0 = any.</summary>
+    public int StudioMin { get; set; } = 50;
+
+    public bool NetworkCollections { get; set; } = true;
+
+    public int NetworkMin { get; set; } = 50;
+
+    public bool PerformerCollections { get; set; } = true;
+
+    public int PerformerMin { get; set; } = 10;
+
+    public string SkipCollections { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets a value indicating whether collections, studios and people get pictures too.</summary>
+    public bool MorePictures { get; set; }
+
+    public bool PicCollectionPoster { get; set; } = true;
+
+    public bool PicCollectionBackdrop { get; set; } = true;
+
+    public bool PicStudio { get; set; } = true;
+
+    public bool PicPersonBackdrop { get; set; } = true;
+
+    /// <summary>Gets or sets a value indicating whether normal movies' collections and actors are filled too.</summary>
+    public bool PicEverything { get; set; } = true;
+
+    public CollectionRules Collections() => new()
+    {
+        Studios = StudioCollections,
+        StudioMin = StudioMin,
+        Networks = NetworkCollections,
+        NetworkMin = NetworkMin,
+        Performers = PerformerCollections,
+        PerformerMin = PerformerMin,
+        Skip = RuleSet.Names(SkipCollections),
+    };
+
     public RuleSet Rules()
     {
         var genders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

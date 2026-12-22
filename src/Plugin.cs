@@ -76,6 +76,8 @@ public sealed class Services : IPluginServiceRegistrator
     public void RegisterServices(IServiceCollection services, IServerApplicationHost applicationHost)
     {
         services.AddSingleton<SyncState>();
+        services.AddSingleton<Collections>();
+        services.AddSingleton<Pictures>();
         services.AddSingleton<SyncEngine>();
         services.AddHostedService<SyncLoop>();
     }

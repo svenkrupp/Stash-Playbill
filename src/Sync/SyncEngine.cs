@@ -22,10 +22,12 @@ public enum RunKind
     Quick,
     Full,
     Preview,
+    Collections,
+    Pictures,
 }
 
 /// <summary>Compares Jellyfin with Stash and writes the difference.</summary>
-public sealed class SyncEngine(ILibraryManager library, IProviderManager providers, IHttpClientFactory http, SyncState state, ILogger<SyncEngine> logger)
+public sealed class SyncEngine(ILibraryManager library, IProviderManager providers, IHttpClientFactory http, SyncState state, Collections collections, Pictures pictures, ILogger<SyncEngine> logger)
 {
     /// <summary>Where Playbill keeps the scene id on a title.</summary>
     public const string IdKey = "StashPlaybill";
@@ -88,7 +90,25 @@ public sealed class SyncEngine(ILibraryManager library, IProviderManager provide
             }
             else if (kind == RunKind.Preview)
             {
-                await FullAsync(report, true, step, ct).ConfigureAwait(false);
+                // the preview shows it all, also what isn't switched on yet
+                var c = Config;
+                var (pairs, _, _) = await FullAsync(report, true, new Step(p => step.Report(p * 0.6)), ct).ConfigureAwait(false);
+                await collections.RunAsync(pairs, c.Collections(), c.Rules(), report, true, ct).ConfigureAwait(false);
+                await pictures.RunAsync(pairs, c, c.Rules(), Client(http, c), report, true, new Step(p => step.Report(0.7 + (p * 0.3))), ct).ConfigureAwait(false);
+            }
+            else if (kind is RunKind.Collections or RunKind.Pictures)
+            {
+                var c = Config;
+                var (pairs, _, _) = await PairsAsync(c, c.Rules(), Client(http, c), report, true, new Step(p => step.Report(p * 0.4)), ct).ConfigureAwait(false);
+                if (kind == RunKind.Collections)
+                {
+                    state.Data.CollectionsDue = false;
+                    await collections.RunAsync(pairs, c.Collections(), c.Rules(), report, false, ct).ConfigureAwait(false);
+                }
+                else
+                {
+                    await pictures.RunAsync(pairs, c, c.Rules(), Client(http, c), report, false, new Step(p => step.Report(0.4 + (p * 0.6))), ct).ConfigureAwait(false);
+                }
             }
             else
             {
@@ -135,6 +155,12 @@ public sealed class SyncEngine(ILibraryManager library, IProviderManager provide
             case RunKind.Full:
                 state.Data.LastFull = report;
                 break;
+            case RunKind.Collections:
+                state.Data.LastCollections = report;
+                break;
+            case RunKind.Pictures:
+                state.Data.LastPictures = report;
+                break;
             default:
                 state.Data.LastQuick = report;
                 if (report.Changed > 0)
@@ -143,6 +169,21 @@ public sealed class SyncEngine(ILibraryManager library, IProviderManager provide
                 }
 
                 break;
+        }
+
+        state.Data.CollectionsDue |= kind is RunKind.Full or RunKind.Quick && report.Changed > 0;
+        if (kind is RunKind.Collections or RunKind.Pictures)
+        {
+            state.SaveReport(report, report.Kind + ".json");
+            state.Save();
+            logger.LogInformation(
+                "Stash Playbill {Kind}: {New} collections made, {Added} titles added to others, {Pictures} pictures filled, {Failed} failed",
+                report.Kind,
+                report.Collections.Count(x => x.New),
+                report.Collections.Where(x => !x.New).Sum(x => x.Added),
+                report.Filled.Values.Sum(),
+                report.Failed);
+            return;
         }
 
         if (kind != RunKind.Quick)
@@ -170,15 +211,18 @@ public sealed class SyncEngine(ILibraryManager library, IProviderManager provide
         }
     }
 
-    private async Task FullAsync(Report report, bool preview, IProgress<double> progress, CancellationToken ct)
+    /// <summary>Every title Playbill looks after, with its scene when that's ready.</summary>
+    private async Task<(List<(BaseItem Item, StashScene Scene)> Pairs, string Stamp, List<StashScene> Scenes)> PairsAsync(PluginConfiguration c, RuleSet rules, StashClient stash, Report report, bool preview, IProgress<double> progress, CancellationToken ct)
     {
-        var c = Config;
-        var rules = c.Rules();
-        var stash = Client(http, c);
+        var (items, matcher, _, stamp, scenes, _) = await LoadAsync(c, stash, report, preview, progress, ct).ConfigureAwait(false);
+        return (items.Select(i => (Item: i, Scene: matcher.Find(i.Path, KnownId(i)))).Where(p => p.Scene is not null && Rules.IsReady(p.Scene, rules)).Select(p => (p.Item, p.Scene!)).ToList(), stamp, scenes);
+    }
 
+    private async Task<(List<BaseItem> Items, Matcher Matcher, List<string> Folders, string Stamp, List<StashScene> Scenes, List<Guid> Pending)> LoadAsync(PluginConfiguration c, StashClient stash, Report report, bool preview, IProgress<double> progress, CancellationToken ct)
+    {
         // read the time first: what changes during this run is picked up by the next quick one
         var stamp = await stash.LatestChangeAsync(ct).ConfigureAwait(false);
-        var scenes = await stash.AllAsync(new Step(p => progress.Report(p * 0.2)), ct).ConfigureAwait(false);
+        var scenes = await stash.AllAsync(progress, ct).ConfigureAwait(false);
         var matcher = new Matcher(scenes, c.Paths());
 
         // whoever was waiting for a look gets it now
@@ -188,12 +232,27 @@ public sealed class SyncEngine(ILibraryManager library, IProviderManager provide
         var folders = Folders(c, matcher, items, report);
         items = items.Where(i => folders.Any(f => Matcher.Under(i.Path, f))).ToList();
         report.Titles = items.Count;
+        return (items, matcher, folders, stamp, scenes, pending);
+    }
 
+    private async Task<(List<(BaseItem Item, StashScene Scene)> Pairs, string Stamp, List<StashScene> Scenes)> FullAsync(Report report, bool preview, IProgress<double> progress, CancellationToken ct)
+    {
+        var c = Config;
+        var rules = c.Rules();
+        var stash = Client(http, c);
+        var (items, matcher, folders, stamp, scenes, pending) = await LoadAsync(c, stash, report, preview, new Step(p => progress.Report(p * 0.2)), ct).ConfigureAwait(false);
+        var pairs = new List<(BaseItem Item, StashScene Scene)>();
         var done = 0;
         foreach (var item in items)
         {
             ct.ThrowIfCancellationRequested();
-            await OneAsync(item, matcher.Find(item.Path, KnownId(item)), rules, c, stash, report, preview, ct).ConfigureAwait(false);
+            var scene = matcher.Find(item.Path, KnownId(item));
+            if (scene is not null && Rules.IsReady(scene, rules))
+            {
+                pairs.Add((item, scene));
+            }
+
+            await OneAsync(item, scene, rules, c, stash, report, preview, ct).ConfigureAwait(false);
             progress.Report(0.2 + (0.8 * ++done / items.Count));
         }
 
@@ -204,6 +263,8 @@ public sealed class SyncEngine(ILibraryManager library, IProviderManager provide
             state.Data.Seen = scenes.Where(s => string.CompareOrdinal(s.UpdatedAt, StampWindow.Earlier(stamp, Overlap)) > 0).ToDictionary(s => s.Id, s => s.UpdatedAt);
             state.Data.Pending.ExceptWith(pending);
         }
+
+        return (pairs, stamp, scenes);
     }
 
     private async Task QuickAsync(Report report, CancellationToken ct)

@@ -53,6 +53,12 @@ public sealed class Report
     /// <summary>Gets or sets performers Stash has no gender for. They are shown, so this is where a man can slip through.</summary>
     public SortedDictionary<string, int> NoGender { get; set; } = [];
 
+    /// <summary>Gets or sets every collection that belongs to a studio, network or performer, biggest first.</summary>
+    public List<CollectionLine> Collections { get; set; } = [];
+
+    /// <summary>Gets or sets how many pictures were filled on collections, studios and people.</summary>
+    public SortedDictionary<string, int> Filled { get; set; } = [];
+
     public List<Example> Examples { get; set; } = [];
 
     /// <summary>Gets every change of this run. Not kept in memory or in the report, only the preview writes it to a file.</summary>
@@ -81,6 +87,16 @@ public sealed class Saved
     public Dictionary<Guid, string> Stuck { get; set; } = [];
 
     public HashSet<Guid> Pending { get; set; } = [];
+
+    /// <summary>Gets or sets the collections Playbill made itself: only from those it takes titles out again.</summary>
+    public HashSet<Guid> Made { get; set; } = [];
+
+    /// <summary>Gets or sets a value indicating whether titles changed since the collections were last looked at.</summary>
+    public bool CollectionsDue { get; set; }
+
+    public Report? LastCollections { get; set; }
+
+    public Report? LastPictures { get; set; }
 
     public Report? LastFull { get; set; }
 
@@ -127,7 +143,7 @@ public sealed class SyncState
 
     public void Save() => Write("state.json", Data);
 
-    public void SaveReport(Report report) => Write("report.json", report);
+    public void SaveReport(Report report, string name = "report.json") => Write(name, report);
 
     /// <summary>The whole preview, one title per line.</summary>
     public void SaveList(IEnumerable<Example> all)

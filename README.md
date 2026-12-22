@@ -4,6 +4,8 @@ A Jellyfin 12 plugin that keeps Jellyfin the same as [Stash](https://github.com/
 
 - **Order doesn't matter.** If Jellyfin scans a file before Stash knows it, the info arrives as soon as Stash has it. Later changes in Stash follow too, within a few minutes.
 - **Clean metadata.** Leave out men, directors, names or tags. Whoever slipped in before gets removed.
+- **Collections** from studios, networks and performers, from a number of videos you choose.
+- **Pictures** for collections, studios and performers that have none.
 - **Preview first.** It shows what would change, title by title. Nothing is written until you switch it on.
 - Fields you lock in Jellyfin stay yours. Pictures only fill empty places. Libraries without files from Stash are never touched, and nothing is ever written to Stash.
 

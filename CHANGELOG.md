@@ -1,5 +1,9 @@
 # What's new
 
+## 0.2.0.0
+
+Collections from studios, networks and performers, each with its own minimum. Empty posters and backdrops on collections, logos on studios and networks, and backdrops on performers get filled. All off until switched on, and Preview shows the whole list first.
+
 ## 0.1.1.0
 
 Genres from the file itself (like "Adult") stay, and an empty name in Jellyfin's studio list no longer counts as a change. The preview shows some of every kind of change and saves the full list.

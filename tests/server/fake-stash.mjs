@@ -15,6 +15,9 @@ function png(w, h, rgb) {
   return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', head), chunk('IDAT', deflateSync(Buffer.concat(Array(h).fill(row)))), chunk('IEND', Buffer.alloc(0))]);
 }
 
+// real studio logos are often svg
+const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 100"><rect width="300" height="100" rx="20" fill="#3355ff"/></svg>';
+
 function out(s, base) {
   const img = p => p && base + p;
   return { code: '', details: '', director: '', date: null, rating100: null, organized: false, urls: [], stash_ids: [], tags: [], performers: [], studio: null, ...s,
@@ -33,8 +36,8 @@ createServer(async (req, res) => {
   }
   if (req.headers.apikey !== KEY) return json({ message: 'no' }, 401);
   if (/\/(scene|studio|performer)\//.test(u.pathname)) {
-    res.writeHead(200, { 'content-type': 'image/png' });
-    return res.end(u.pathname.startsWith('/scene') ? png(320, 180, [40, 80, 160]) : u.pathname.startsWith('/studio') ? png(200, 60, [200, 60, 60]) : png(100, 150, [60, 160, 90]));
+    res.writeHead(200, { 'content-type': u.pathname.startsWith('/studio/2') ? 'image/svg+xml' : 'image/png' });
+    return res.end(u.pathname.startsWith('/scene') ? png(320, 180, [40, 80, 160]) : u.pathname.startsWith('/studio/2') ? svg : u.pathname.startsWith('/studio') ? png(200, 60, [200, 60, 60]) : png(100, 150, [60, 160, 90]));
   }
   if (u.pathname !== '/graphql') return json({}, 404);
   asked++;

@@ -96,5 +96,19 @@ Is("earlier keeps the zone", StampWindow.Earlier("2026-12-22T01:30:00-05:00", Ti
 Is("no key in a wrong address", StashClient.Clean(" http://a:9999/graphql/ "), "http://a:9999");
 Is("silhouette", StashClient.IsPlaceholder("http://s/performer/1/image?t=1&default=true"), true);
 
+Guid G(int n) => new(n, 0, 0, new byte[8]);
+CollectionTitle[] shelf =
+[
+    new(G(1), "One", "Net", ["Anna A", "anna a"]), new(G(2), "One", "Net", ["Anna A"]), new(G(3), "Two", "Net", ["Kim K"]),
+    new(G(4), "Net", "", []), new(G(5), "Solo", "", ["Anna A"]), new(G(6), "", "", ["Solo"]),
+];
+string Plan(CollectionRules r) => J(CollectionPlan.Make(shelf, r).Select(c => $"{c.Name}({c.Kind}):{c.Titles.Count}"));
+Is("studios from two", Plan(new() { Studios = true, StudioMin = 2 }), "One(studio):2");
+Is("studios, any", Plan(new() { Studios = true }), "One(studio):2|Net(studio):1|Solo(studio):1|Two(studio):1");
+Is("networks count their own titles too", Plan(new() { Networks = true, NetworkMin = 4 }), "Net(network):4");
+Is("a network is no studio as well", Plan(new() { Networks = true, Studios = true, StudioMin = 2 }), "Net(network):4|One(studio):2");
+Is("performers once per title", Plan(new() { Performers = true, PerformerMin = 3 }), "Anna A(performer):3");
+Is("same name shares one", Plan(new() { Performers = true, Studios = true, Skip = RuleSet.Names("anna a\nOne\nTwo\nNet\nKim K") }), "Solo(performer + studio):2");
+
 Console.WriteLine($"{ran - failed} of {ran} ok");
 return failed == 0 ? 0 : 1;
