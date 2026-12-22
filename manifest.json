@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/svenkrupp/Stash-Playbill/main/art/playbill-card.png",
     "versions": [
       {
+        "version": "0.2.0.0",
+        "changelog": "Collections from studios, networks and performers, each with its own minimum. Empty posters and backdrops on collections, logos on studios and networks, and backdrops on performers get filled. All off until switched on, and Preview shows the whole list first.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/svenkrupp/Stash-Playbill/releases/download/v0.2.0.0/stash-playbill_0.2.0.0.zip",
+        "checksum": "03cf1c9e5d5e4f99bf33dd88c522e092",
+        "timestamp": "2026-12-22T21:34:41Z"
+      },
+      {
         "version": "0.1.1.0",
         "changelog": "Genres from the file itself (like \"Adult\") stay, and an empty name in Jellyfin's studio list no longer counts as a change. The preview shows some of every kind of change and saves the full list.",
         "targetAbi": "12.0.0.0",
