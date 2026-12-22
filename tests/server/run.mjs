@@ -182,8 +182,15 @@ const siteCard = st['Site One'].Id, before2 = (await full({ Id: siteCard })).Ima
 await jf('POST', '/StashPlaybill/Redraw'); await sleep(1000); await idle(); await sleep(1000);
 ok('camera icon is gone', !!(await get('third')).ImageTags.Logo, false);
 const st2 = Object.fromEntries((await jf('GET', `/Studios?userId=${user}`)).Items.map(x => [x.Name, x]));
+ok('no card failed', (await jf('GET', '/StashPlaybill/Status')).pictures.failed, 0);
 ok('the name is the card', await pic(st2['No Logo Films'].Id, 'Thumb'), true);
 ok('redraw makes them again', (await full({ Id: siteCard })).ImageTags.Thumb !== before2, true);
+
+await stash({ id: '9', studio: { name: 'Inner Picture', inner: true } });
+await until('a studio with a picture inside its logo', async () => studios(await get('third')).join() === 'Inner Picture');
+await jf('POST', '/StashPlaybill/Redraw'); await sleep(1000); await idle(); await sleep(1000);
+const st3 = Object.fromEntries((await jf('GET', `/Studios?userId=${user}`)).Items.map(x => [x.Name, x]));
+ok('its card works', [await pic(st3['Inner Picture'].Id, 'Thumb'), await pic(st3['Site One'].Id, 'Thumb'), (await jf('GET', '/StashPlaybill/Status')).pictures.failed], [true, true, 0]);
 
 // nothing left to do, nothing touched that isn't ours
 await jf('POST', '/StashPlaybill/Run'); await sleep(1500); await idle();

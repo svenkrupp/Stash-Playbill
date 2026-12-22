@@ -14,6 +14,21 @@ public readonly record struct Rgb(double R, double G, double B)
     private static double Line(double v) => (v / 255) <= 0.03928 ? v / 255 / 12.92 : Math.Pow(((v / 255) + 0.055) / 1.055, 2.4);
 }
 
+public enum CardBackground
+{
+    /// <summary>A blurred picture from one of the studio's videos, with the logo's color over it.</summary>
+    Video = 0,
+
+    Plain = 1,
+}
+
+public enum CardGlow
+{
+    Soft = 0,
+    Strong = 1,
+    Off = 2,
+}
+
 /// <summary>
 /// The background for a studio's logo. Dark by default, tinted with the logo. Light when a dark logo would drown in it,
 /// gray when a logo has both. Tried on all 321 logos in Steven's Stash (22 Dec 2026): 287 dark, 26 light, 8 gray.

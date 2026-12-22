@@ -23,7 +23,7 @@ public sealed class Pictures(ILibraryManager library, IProviderManager providers
     private static readonly BaseItemKind[] Titles = [BaseItemKind.Movie, BaseItemKind.Series, BaseItemKind.Video];
 
     /// <summary>Raise this when cards should look different, so the ones drawn here are made again.</summary>
-    private const string CardStyle = "2";
+    private const string CardStyle = "3";
 
     /// <summary>Gets or sets a value indicating whether the next run makes every Stash studio's card again, also the ones from before Playbill.</summary>
     public bool RedrawStudios { get; set; }
@@ -71,7 +71,7 @@ public sealed class Pictures(ILibraryManager library, IProviderManager providers
         progress.Report(0.2);
         if (c.PicStudio)
         {
-            await StudiosAsync(pairs, logos, stash, report, preview, ct).ConfigureAwait(false);
+            await StudiosAsync(pairs, logos, c, stash, report, preview, ct).ConfigureAwait(false);
         }
 
         progress.Report(0.4);
@@ -152,14 +152,17 @@ public sealed class Pictures(ILibraryManager library, IProviderManager providers
         }
     }
 
-    private async Task StudiosAsync(IReadOnlyList<(BaseItem Item, StashScene Scene)> pairs, Dictionary<string, string> logos, StashClient stash, Report report, bool preview, CancellationToken ct)
+    private async Task StudiosAsync(IReadOnlyList<(BaseItem Item, StashScene Scene)> pairs, Dictionary<string, string> logos, PluginConfiguration c, StashClient stash, Report report, bool preview, CancellationToken ct)
     {
+        var titles = pairs.Where(p => p.Scene.Studio is not null)
+            .SelectMany(p => new[] { p.Scene.Studio!.Name, p.Scene.Studio.ParentName }.Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Select(n => (Name: n, p.Item)))
+            .ToLookup(x => x.Name, x => x.Item, StringComparer.OrdinalIgnoreCase);
         var redraw = RedrawStudios;
         var used = pairs.SelectMany(p => p.Item.Studios).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var (name, url) in logos)
         {
             ct.ThrowIfCancellationRequested();
-            var made = CardStyle + "|" + url;
+            var made = $"{CardStyle}|{c.CardBackground}|{c.CardGlow}|{url}";
             if (!used.Contains(name) || library.GetStudio(name) is not { } studio)
             {
                 continue;
@@ -173,8 +176,16 @@ public sealed class Pictures(ILibraryManager library, IProviderManager providers
 
             await TryAsync(name, "studio logos", report, preview, async () =>
             {
-                var card = url.Length == 0 ? Drawing.NameCard(name)
-                    : await stash.ImageAsync(url, ct).ConfigureAwait(false) is { } logo ? Drawing.StudioCard(logo) : null;
+                byte[]? photo = null;
+                if (c.CardBackground == CardBackground.Video)
+                {
+                    // the best rated one, or another one every time someone asks for new cards
+                    var from = Backdrop(redraw ? titles[name].OrderBy(_ => Random.Shared.Next()) : titles[name].OrderByDescending(i => i.CommunityRating ?? 0).ThenBy(i => i.SortName, StringComparer.OrdinalIgnoreCase));
+                    photo = from is null ? null : await File.ReadAllBytesAsync(from, ct).ConfigureAwait(false);
+                }
+
+                var card = url.Length == 0 ? Drawing.NameCard(name, photo, c.CardGlow)
+                    : await stash.ImageAsync(url, ct).ConfigureAwait(false) is { } logo ? Drawing.StudioCard(logo, photo, c.CardGlow) : null;
                 if (card is null || !await SaveAsync(studio, ImageType.Thumb, card, ct).ConfigureAwait(false))
                 {
                     return false;

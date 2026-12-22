@@ -1,5 +1,9 @@
 # What's new
 
+## 0.4.0.0
+
+Studio cards with a blurred picture from one of the studio's videos behind the logo, in the logo's color, and a soft glow of the opposite color around every part of the logo. Both can be changed under Pictures. Logos with a picture inside the svg work too.
+
 ## 0.3.0.0
 
 Everything the older Stash plugin did, so it can go: birthday, country, aliases and tags on performers, links to Stash, StashDB and the website, and logos on collections. Studio cards pick a background the logo stands out from, and studios without a logo get their name. Stash's camera icon is no longer used as a logo, and new files are looked at after a minute.

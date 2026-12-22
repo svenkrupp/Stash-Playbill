@@ -123,7 +123,11 @@
       <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="PicCollectionBackdrop" type="checkbox" is="emby-checkbox" /><span>Collection backdrops</span></label></div>
       <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="PicCollectionLogo" type="checkbox" is="emby-checkbox" /><span>Collection logos</span></label></div>
       <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="PicStudio" type="checkbox" is="emby-checkbox" /><span>Studio and network cards</span></label></div>
-      <div class="pb-row" style="margin:0 0 1em"><button id="pb-redraw" is="emby-button" type="button" class="raised"><span>Draw all studio cards again</span></button><span class="pb-dim">Replaces the ones that are there, also from before Playbill.</span></div>
+      <div class="selectContainer"><label class="selectLabel" for="CardBackground">Behind the logo</label>
+        <select is="emby-select" id="CardBackground"><option value="Video">Blurred picture from a video, in the logo's color</option><option value="Plain">Only the color</option></select></div>
+      <div class="selectContainer"><label class="selectLabel" for="CardGlow">Glow around the logo</label>
+        <select is="emby-select" id="CardGlow"><option value="Soft">Soft</option><option value="Strong">Strong</option><option value="Off">None</option></select></div>
+      <div class="pb-row" style="margin:0 0 1em"><button id="pb-redraw" is="emby-button" type="button" class="raised"><span>Draw all studio cards again</span></button><span class="pb-dim">With a picture from another video. Also replaces cards from before Playbill.</span></div>
       <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="PicPersonBackdrop" type="checkbox" is="emby-checkbox" /><span>Performer backdrops</span></label></div>
       <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="PicEverything" type="checkbox" is="emby-checkbox" /><span>Collections and actors of normal movies too</span></label></div>
     </div>
@@ -137,7 +141,7 @@
   var id = '6f0b1f3e-6c0a-4a53-9b0e-3f6f5b2f7c41';
   var $ = function (x) { return page.querySelector('#' + x); };
   var checks = ['Enabled', 'HideMen', 'HideTransMen', 'HideDirectors', 'PeopleInfo', 'AddDisambiguation', 'FillBackdrop', 'FillLogo', 'FillPeople', 'FillPoster', 'MakeCollections', 'StudioCollections', 'NetworkCollections', 'PerformerCollections', 'MorePictures', 'PicCollectionPoster', 'PicCollectionBackdrop', 'PicCollectionLogo', 'PicStudio', 'PicPersonBackdrop', 'PicEverything'];
-  var texts = ['StashUrl', 'StashApiKey', 'PathJellyfin', 'PathStash', 'ReadyWhen', 'EveryMinutes', 'HidePeople', 'AlwaysShowPeople', 'StudioStyle', 'TagStyle', 'HideTags', 'ContentRating', 'SkipCollections'];
+  var texts = ['StashUrl', 'StashApiKey', 'PathJellyfin', 'PathStash', 'ReadyWhen', 'EveryMinutes', 'HidePeople', 'AlwaysShowPeople', 'StudioStyle', 'TagStyle', 'HideTags', 'ContentRating', 'SkipCollections', 'CardBackground', 'CardGlow'];
   var mins = ['StudioMin', 'NetworkMin', 'PerformerMin'];
   var config = null, timer = null, wasBusy = false, libsDrawn = false;
 

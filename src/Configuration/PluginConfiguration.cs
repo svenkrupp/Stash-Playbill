@@ -86,6 +86,10 @@ public class PluginConfiguration : BasePluginConfiguration
 
     public bool PicStudio { get; set; } = true;
 
+    public CardBackground CardBackground { get; set; } = CardBackground.Video;
+
+    public CardGlow CardGlow { get; set; } = CardGlow.Soft;
+
     public bool PicPersonBackdrop { get; set; } = true;
 
     /// <summary>Gets or sets a value indicating whether normal movies' collections and actors are filled too.</summary>
