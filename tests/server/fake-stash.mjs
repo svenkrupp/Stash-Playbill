@@ -19,7 +19,7 @@ function png(w, h, color) {
 // real studio logos are often svg
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 100"><rect width="300" height="100" rx="20" fill="#3355ff"/></svg>';
 
-const inner = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 200 80"><image width="200" height="80" xlink:href="data:image/png;base64,${png(20, 8, [10, 10, 60]).toString('base64')}"/></svg>`;
+const inner = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 200 80"><image width="200" height="80" xlink:href="data:image/png;base64,${png(20, 8, [10, 10, 60]).toString('base64')}"/><image width="9" height="9" xlink:href="files/gone.png"></image></svg>`;
 const camera = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M1 3h5v4H1z"/></svg>';
 const sid = n => String([...n].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7));
 const person = (p, base) => ({ disambiguation: '', gender: null, birthdate: null, death_date: null, country: '', rating100: null, alias_list: [], details: '', updated_at: '2026-01-01T00:00:00Z', urls: [], tags: [], stash_ids: [], ...p, image_path: `${base}/performer/${p.id}/image?t=1${p.nopic ? '&default=true' : ''}` });

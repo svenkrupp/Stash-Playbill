@@ -184,7 +184,7 @@ public static class Drawing
         SKPicture? picture;
         try
         {
-            File.WriteAllBytes(file, bytes);
+            File.WriteAllBytes(file, SvgFix.WithoutOutsidePictures(bytes));
             picture = svg.Load(file);
         }
         finally

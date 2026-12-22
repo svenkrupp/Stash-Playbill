@@ -127,5 +127,9 @@ Is("black logo: pale card", CardColor.For(Fill((100, black)), 0.3).R > 180, true
 Is("black and pink: gray card", CardColor.For(Fill((30, black), (70, pink)), 0.5).R is > 90 and < 140, true);
 Is("nothing to see", CardColor.For([], 0).R, 32d);
 
+string Svg(string s) => System.Text.Encoding.Latin1.GetString(SvgFix.WithoutOutsidePictures(System.Text.Encoding.Latin1.GetBytes(s)));
+Is("a picture beside the svg goes", Svg("<svg><image width=\"1\" xlink:href=\"ta_files/A.png\" transform=\"x\">\n</image><path d=\"M0\"/><image href='b.png'/></svg>"), "<svg><path d=\"M0\"/></svg>");
+Is("one inside stays", Svg("<svg><image href=\"data:image/png;base64,AA\"/><image xlink:href=\"x.png\"/></svg>"), "<svg><image href=\"data:image/png;base64,AA\"/></svg>");
+
 Console.WriteLine($"{ran - failed} of {ran} ok");
 return failed == 0 ? 0 : 1;

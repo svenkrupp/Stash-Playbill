@@ -186,6 +186,12 @@ public sealed class Pictures(ILibraryManager library, IProviderManager providers
 
                 var card = url.Length == 0 ? Drawing.NameCard(name, photo, c.CardGlow)
                     : await stash.ImageAsync(url, ct).ConfigureAwait(false) is { } logo ? Drawing.StudioCard(logo, photo, c.CardGlow) : null;
+                if (card is null && url.Length > 0)
+                {
+                    logger.LogWarning("Stash Playbill: can't read the logo of {Name}, its card gets the name", name);
+                    card = Drawing.NameCard(name, photo, c.CardGlow);
+                }
+
                 if (card is null || !await SaveAsync(studio, ImageType.Thumb, card, ct).ConfigureAwait(false))
                 {
                     return false;
