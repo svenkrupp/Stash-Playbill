@@ -64,7 +64,14 @@ public sealed class SyncLoop(SyncEngine engine, SyncState state, ILibraryManager
                     made = state.Data.LastCollections?.Collections.Any(x => x.New) == true;
                 }
 
-                if (c.MorePictures && (now || made))
+                // a second look, a few minutes after collections were made or got titles
+                var again = state.Data.CollectionsTouched is { } touched && DateTime.UtcNow - touched > TimeSpan.FromMinutes(2);
+                if (again)
+                {
+                    state.Data.CollectionsTouched = null;
+                }
+
+                if (c.MorePictures && (now || made || again))
                 {
                     await TryAsync(RunKind.Pictures, stoppingToken).ConfigureAwait(false);
                 }

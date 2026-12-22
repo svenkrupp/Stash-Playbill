@@ -62,6 +62,7 @@ public sealed class Collections(ILibraryManager library, ICollectionManager mana
                     ItemIdList = want.Titles.Select(id => id.ToString("N")).ToList(),
                 }).ConfigureAwait(false);
                 state.Data.Made[set.Id] = want.Name.Trim();
+                state.Data.CollectionsTouched = DateTime.UtcNow;
                 await TidyAsync(set, page).ConfigureAwait(false);
             }
 
@@ -80,6 +81,7 @@ public sealed class Collections(ILibraryManager library, ICollectionManager mana
             if (add.Count > 0)
             {
                 await manager.AddToCollectionAsync(set.Id, add).ConfigureAwait(false);
+                state.Data.CollectionsTouched = DateTime.UtcNow;
             }
 
             if (remove.Count > 0)

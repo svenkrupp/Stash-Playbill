@@ -130,6 +130,13 @@ public sealed class SyncEngine(ILibraryManager library, IProviderManager provide
                 }
                 else
                 {
+                    // let Jellyfin finish with a fresh collection first; the loop looks once more later
+                    var rest = TimeSpan.FromSeconds(15) - (DateTime.UtcNow - (state.Data.CollectionsTouched ?? DateTime.MinValue));
+                    if (rest > TimeSpan.Zero)
+                    {
+                        await Task.Delay(rest, ct).ConfigureAwait(false);
+                    }
+
                     await pictures.RunAsync(pairs, c, c.Rules(), Client(http, c), report, false, new Step(p => step.Report(0.4 + (p * 0.6))), ct).ConfigureAwait(false);
                 }
             }

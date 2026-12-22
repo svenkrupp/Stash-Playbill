@@ -104,6 +104,9 @@ public sealed class Saved
     /// <summary>Gets or sets a value indicating whether titles changed since the collections were last looked at.</summary>
     public bool CollectionsDue { get; set; }
 
+    /// <summary>Gets or sets when a collection was made or got titles. Jellyfin refreshes it by itself after that, which can drop a picture saved meanwhile.</summary>
+    public DateTime? CollectionsTouched { get; set; }
+
     public Report? LastCollections { get; set; }
 
     public Report? LastPictures { get; set; }

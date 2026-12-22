@@ -11,6 +11,7 @@ namespace StashPlaybill.Sync;
 /// <summary>Resizing and the studio cards, with the drawing library Jellyfin brings along.</summary>
 public static class Drawing
 {
+    private static readonly byte[] Same = Enumerable.Range(0, 256).Select(i => (byte)i).ToArray();
     private static readonly byte[] Opposite = Enumerable.Range(0, 256).Select(i => (byte)(255 - i)).ToArray();
     private static readonly SKSamplingOptions Smooth = new(SKFilterMode.Linear, SKMipmapMode.Linear);
 
@@ -89,7 +90,7 @@ public static class Drawing
         var place = new SKRect((1280 - w) / 2, (720 - h) / 2, (1280 + w) / 2, (720 + h) / 2);
         if (glow != CardGlow.Off)
         {
-            using var opposite = SKColorFilter.CreateTable(null, Opposite, Opposite, Opposite);
+            using var opposite = SKColorFilter.CreateTable(Same, Opposite, Opposite, Opposite);
             foreach (var (size, strength) in glow == CardGlow.Strong ? new[] { (32f, 0.75f), (12f, 0.75f) } : [(28f, 0.5f), (10f, 0.4f)])
             {
                 using var blur = SKImageFilter.CreateBlur(size, size);
