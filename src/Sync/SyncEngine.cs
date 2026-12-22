@@ -116,6 +116,7 @@ public sealed class SyncEngine(ILibraryManager library, IProviderManager provide
             Busy = string.Empty;
             report.Finished = DateTime.UtcNow;
             Remember(kind, report);
+            report.All.Clear();
             _one.Release();
         }
 
@@ -124,6 +125,7 @@ public sealed class SyncEngine(ILibraryManager library, IProviderManager provide
 
     private void Remember(RunKind kind, Report report)
     {
+        report.PickExamples();
         report.LeftOut = report.LeftOut.OrderByDescending(x => x.Value).Take(300).ToDictionary();
         switch (kind)
         {
@@ -145,6 +147,11 @@ public sealed class SyncEngine(ILibraryManager library, IProviderManager provide
 
         if (kind != RunKind.Quick)
         {
+            if (kind == RunKind.Preview)
+            {
+                state.SaveList(report.All);
+            }
+
             state.SaveReport(report);
         }
 
@@ -331,10 +338,7 @@ public sealed class SyncEngine(ILibraryManager library, IProviderManager provide
                     report.Fields[change.Field] = report.Fields.GetValueOrDefault(change.Field) + 1;
                 }
 
-                if (report.Examples.Count < 200)
-                {
-                    report.Examples.Add(new Example(want.Title ?? item.Name, Path.GetFileName(item.Path), changes));
-                }
+                report.All.Add(new Example(want.Title ?? item.Name, Path.GetFileName(item.Path), changes));
             }
 
             if (preview)

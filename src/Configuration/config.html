@@ -159,7 +159,7 @@
     card.append(el('div', (r.libraries.length ? r.libraries.join(', ') + ' · ' : '') + num(r.titles) + ' titles · ' + when(r.finished), 'fieldDescription'));
     var fields = Object.keys(r.fields);
     if (fields.length) card.append(el('div', fields.map(function (f) { return f + ' ' + num(r.fields[f]); }).join(' · '), 'fieldDescription'));
-    if (r.examples.length) card.append(fold((preview ? 'What would change' : 'What changed') + (r.changed > r.examples.length ? ' (first ' + r.examples.length + ')' : ''), r.examples, example));
+    if (r.examples.length) card.append(fold((preview ? 'What would change' : 'What changed') + (r.changed > r.examples.length ? ' (' + r.examples.length + ' of ' + num(r.changed) + ')' : ''), r.examples, example));
     var left = Object.keys(r.leftOut);
     if (left.length) card.append(fold('Left out: ' + num(left.length) + (left.length === 1 ? ' name' : ' names'), left, function (n) { return line(n + ' · ' + num(r.leftOut[n])); }));
     var none = Object.keys(r.noGender);

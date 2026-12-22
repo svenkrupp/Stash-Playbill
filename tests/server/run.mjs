@@ -16,7 +16,7 @@ async function jf(method, path, body) {
 }
 const stash = s => fetch(STASH + '/test', { method: 'POST', body: JSON.stringify({ updated_at: new Date().toISOString().slice(0, 19) + 'Z', ...s }) });
 async function until(what, fn, seconds = 150) { for (let i = 0; i < seconds; i++) { const v = await fn().catch(() => null); if (v) { ok(what, true); return v; } await sleep(1000); } ok(what, 'not within ' + seconds + ' s'); return null; }
-const file = name => { const p = `${MEDIA}/${name}`; mkdirSync(p.slice(0, p.lastIndexOf('/')), { recursive: true }); execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=gray:s=320x180:d=2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', p]); };
+const file = name => { const p = `${MEDIA}/${name}`; mkdirSync(p.slice(0, p.lastIndexOf('/')), { recursive: true }); execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=gray:s=320x180:d=2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-metadata', 'genre=Adult', p]); };
 
 const anna = { id: '1', name: 'Anna Ax', gender: 'FEMALE' }, bob = { id: '2', name: 'Bob Bee', gender: 'MALE' }, kim = { id: '3', name: 'Kim Kay', nopic: true };
 const net = { name: 'Site One', parent_studio: { name: 'Big Network' } };
@@ -53,6 +53,7 @@ await until('all four files are in', async () => Object.keys(await items()).leng
 await sleep(3000);
 let first = await get('first');
 ok('the older plugin lets the man and the director through', people(first), ['Actor:Anna Ax', 'Actor:Bob Bee', 'Actor:Dan Director', 'Actor:Kim Kay']);
+ok('the file has a genre', first.Genres, ['Adult']);
 const movieBefore = JSON.stringify(await get('Real Movie (1999)'));
 const before = JSON.stringify(first);
 
@@ -72,6 +73,7 @@ await jf('POST', `/Plugins/${ID}/Configuration`, { ...start, Enabled: true, Ever
 await until('first full check by itself', async () => (await jf('GET', '/StashPlaybill/Status')).full, 60);
 first = await get('first');
 ok('man and director are gone', people(first), ['Actor:Anna Ax', 'Actor:Kim Kay']);
+ok('the genre from the file stays', first.Genres, ['Adult']);
 ok('network and studio', studios(first), ['Big Network', 'Site One']);
 ok('performer photo is there', !!(first.People.find(p => p.Name === 'Anna Ax').PrimaryImageTag));
 const still = await get('second');

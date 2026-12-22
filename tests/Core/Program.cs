@@ -72,6 +72,11 @@ Is("late data fills an empty title", J(Compare.Changes(new Current { Title = "on
 Is("a leftover director goes when they're off", C(Compare.Changes(done with { People = [.. done.People, new("X", "Director")] }, want, false)), "people:Anna A, Kim K, Wes W (writer), X (director)>Anna A, Kim K, Wes W (writer)");
 Is("a director stays when they're on and Stash has none", C(Compare.Changes(done with { People = [new("X", "Director")] }, Rules.Build(empty with { Title = "First" }, plain), true).Where(c => c.Field == "people")), "");
 
+Is("a genre from the file stays", C(Compare.Changes(done with { Genres = ["Adult"] }, want, false)), "");
+Is("an empty studio name is no change", C(Compare.Changes(done with { Studios = ["Blacked", ""] }, want, false)), "");
+Is("no tags in Stash: Jellyfin's stay", C(Compare.Changes(done with { Title = "T", Studios = ["S"] }, Rules.Build(empty, plain), true)), "");
+Is("all tags hidden: they go", C(Compare.Changes(done, Rules.Build(scene, strict with { HiddenTags = RuleSet.Names("HD\nOutdoor") }), false)), "tags:Outdoor>");
+
 var map = new PathMap("/media/x/", "/data");
 Is("to stash", map.ToStash("/media/x/a.mp4"), "/data/a.mp4");
 Is("to jellyfin", map.ToJellyfin("/data/a.mp4"), "/media/x/a.mp4");

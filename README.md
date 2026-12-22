@@ -17,6 +17,6 @@ then install **Stash Playbill** from the catalog and restart Jellyfin. It can ru
 
 ## Files it keeps
 
-In Jellyfin's data folder under `stash-playbill`: `report.json` (last full check or preview) and `changes.log` (every change with the value before it).
+In Jellyfin's data folder under `stash-playbill`: `report.json` (last full check or preview), `preview.log` (every change the preview found) and `changes.log` (every change with the value before it).
 
 Inspired by [Jellyfin.Plugin.Stash](https://github.com/DirtyRacer1337/Jellyfin.Plugin.Stash) by DirtyRacer1337. MIT.

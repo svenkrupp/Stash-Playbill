@@ -113,6 +113,8 @@ public static class Compare
 
     private static void Names(List<Change> list, Current now, string field, string lockName, IReadOnlyList<string> before, IReadOnlyList<string>? after)
     {
+        // Jellyfin leaves an empty name in the list on many titles; that's no difference
+        before = before.Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
         if (after is null || now.Locked.Contains(lockName) || before.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(after))
         {
             return;

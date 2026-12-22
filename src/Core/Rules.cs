@@ -125,7 +125,8 @@ public static class Rules
             }
         }
 
-        var tags = s.Tags.Where(t => !r.HiddenTags.Contains(t)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        // no tags in Stash = it doesn't know. All of them hidden = none wanted.
+        var tags = s.Tags.Count == 0 ? null : s.Tags.Where(t => !r.HiddenTags.Contains(t)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         return new Wanted
         {
             Title = Filled(s.Title),
@@ -135,8 +136,9 @@ public static class Rules
             Rating = s.Rating100 is > 0 ? Math.Min(s.Rating100.Value, 100) / 10f : null,
             ContentRating = Filled(r.ContentRating.Trim()),
             Studios = StudioNames(s.Studio, r.Studios),
-            Tags = r.Tags == TagStyle.Tags ? tags : [],
-            Genres = r.Tags == TagStyle.Genres ? tags : [],
+            // the other place is not ours: a genre can come from the file itself
+            Tags = r.Tags == TagStyle.Tags ? tags : null,
+            Genres = r.Tags == TagStyle.Genres ? tags : null,
             People = s.Performers.Count == 0 && s.Director.Length == 0 ? null : people,
             LeftOut = left,
         };

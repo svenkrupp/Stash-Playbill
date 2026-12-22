@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using MediaBrowser.Common.Configuration;
 using Microsoft.Extensions.Logging;
@@ -54,7 +55,15 @@ public sealed class Report
 
     public List<Example> Examples { get; set; } = [];
 
+    /// <summary>Gets every change of this run. Not kept in memory or in the report, only the preview writes it to a file.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public List<Example> All { get; } = [];
+
     public List<Waiting> Waiting { get; set; } = [];
+
+    /// <summary>Some of every kind of change, the rare kinds first: those are the ones worth a look.</summary>
+    public void PickExamples()
+        => Examples = All.GroupBy(e => string.Join('+', e.Changes.Select(c => c.Field))).OrderBy(g => g.Count()).SelectMany(g => g.Take(25)).Take(200).ToList();
 }
 
 public sealed class Saved
@@ -119,6 +128,19 @@ public sealed class SyncState
     public void Save() => Write("state.json", Data);
 
     public void SaveReport(Report report) => Write("report.json", report);
+
+    /// <summary>The whole preview, one title per line.</summary>
+    public void SaveList(IEnumerable<Example> all)
+    {
+        try
+        {
+            File.WriteAllLines(Path.Combine(_folder, "preview.log"), all.Select(x => JsonSerializer.Serialize(x, Line)));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning("Stash Playbill: couldn't write preview.log: {Message}", e.Message);
+        }
+    }
 
     /// <summary>Every change with the value before it, so anything can be put back.</summary>
     public void Log(string itemId, string file, IReadOnlyList<Change> changes)
