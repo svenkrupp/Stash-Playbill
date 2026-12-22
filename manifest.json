@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/svenkrupp/Stash-Playbill/main/art/playbill-card.png",
     "versions": [
       {
+        "version": "0.4.0.0",
+        "changelog": "Studio cards with a blurred picture from one of the studio's videos behind the logo, in the logo's color, and a soft glow of the opposite color around every part of the logo. Both can be changed under Pictures. Logos with a picture inside the svg work too.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/svenkrupp/Stash-Playbill/releases/download/v0.4.0.0/stash-playbill_0.4.0.0.zip",
+        "checksum": "93417465abcf9006323f0795408af3b7",
+        "timestamp": "2026-12-22T23:08:14Z"
+      },
+      {
         "version": "0.3.0.0",
         "changelog": "Everything the older Stash plugin did, so it can go: birthday, country, aliases and tags on performers, links to Stash, StashDB and the website, and logos on collections. Studio cards pick a background the logo stands out from, and studios without a logo get their name. Stash's camera icon is no longer used as a logo, and new files are looked at after a minute.",
         "targetAbi": "12.0.0.0",
