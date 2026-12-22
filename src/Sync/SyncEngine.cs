@@ -71,7 +71,7 @@ public sealed class SyncEngine(ILibraryManager library, IProviderManager provide
         Progress = 0;
         try
         {
-            var step = new Progress(p =>
+            var step = new Step(p =>
             {
                 Progress = p;
                 progress?.Report(p * 100);
@@ -171,7 +171,7 @@ public sealed class SyncEngine(ILibraryManager library, IProviderManager provide
 
         // read the time first: what changes during this run is picked up by the next quick one
         var stamp = await stash.LatestChangeAsync(ct).ConfigureAwait(false);
-        var scenes = await stash.AllAsync(new Progress(p => progress.Report(p * 0.2)), ct).ConfigureAwait(false);
+        var scenes = await stash.AllAsync(new Step(p => progress.Report(p * 0.2)), ct).ConfigureAwait(false);
         var matcher = new Matcher(scenes, c.Paths());
 
         // whoever was waiting for a look gets it now
@@ -500,7 +500,7 @@ public sealed class SyncEngine(ILibraryManager library, IProviderManager provide
     }
 
     // System.Progress reports on another thread, out of order
-    private sealed class Progress(Action<double> tell) : IProgress<double>
+    private sealed class Step(Action<double> tell) : IProgress<double>
     {
         public void Report(double value) => tell(value);
     }
