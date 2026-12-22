@@ -6,6 +6,7 @@
     "overview": "Jellyfin follows Stash",
     "owner": "svenkrupp",
     "category": "Metadata",
+    "imageUrl": "https://raw.githubusercontent.com/svenkrupp/Stash-Playbill/main/art/playbill-card.png",
     "versions": [
       {
         "version": "0.1.1.0",
