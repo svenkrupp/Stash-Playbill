@@ -27,7 +27,7 @@ public enum RunKind
 }
 
 /// <summary>Compares Jellyfin with Stash and writes the difference.</summary>
-public sealed class SyncEngine(ILibraryManager library, IProviderManager providers, IHttpClientFactory http, SyncState state, Collections collections, Pictures pictures, ILogger<SyncEngine> logger)
+public sealed class SyncEngine(ILibraryManager library, IProviderManager providers, IHttpClientFactory http, SyncState state, LinkBook book, People people, Collections collections, Pictures pictures, ILogger<SyncEngine> logger)
 {
     /// <summary>Where Playbill keeps the scene id on a title.</summary>
     public const string IdKey = "StashPlaybill";
@@ -65,6 +65,9 @@ public sealed class SyncEngine(ILibraryManager library, IProviderManager provide
     }
 
     public void Answered() => Asked = string.Empty;
+
+    /// <summary>Gets a value indicating whether Jellyfin added something that waits for its first look.</summary>
+    public bool HasFresh => !_fresh.IsEmpty;
 
     public int PendingCount => _fresh.Count + state.Data.Pending.Count;
 
@@ -183,7 +186,7 @@ public sealed class SyncEngine(ILibraryManager library, IProviderManager provide
                 break;
             default:
                 state.Data.LastQuick = report;
-                if (report.Changed > 0)
+                if (report.Changed + report.PeopleChanged > 0)
                 {
                     state.Data.LastChange = report;
                 }
@@ -217,7 +220,7 @@ public sealed class SyncEngine(ILibraryManager library, IProviderManager provide
         }
 
         state.Save();
-        if (report.Changed + report.Failed > 0 || kind != RunKind.Quick)
+        if (report.Changed + report.PeopleChanged + report.Failed > 0 || kind != RunKind.Quick)
         {
             logger.LogInformation(
                 "Stash Playbill {Kind}: {Linked} titles compared, {Changed} {Word}, {Failed} failed, {Missing} not in Stash, {NotReady} not ready",
@@ -280,8 +283,20 @@ public sealed class SyncEngine(ILibraryManager library, IProviderManager provide
         {
             state.Data.Watermark = stamp;
             state.Data.Folders = folders;
+            state.Data.SeenPeople = [];
             state.Data.Seen = scenes.Where(s => string.CompareOrdinal(s.UpdatedAt, StampWindow.Earlier(stamp, Overlap)) > 0).ToDictionary(s => s.Id, s => s.UpdatedAt);
             state.Data.Pending.ExceptWith(pending);
+        }
+
+        if (c.PeopleInfo)
+        {
+            var info = await stash.PeopleAsync(null, null, ct).ConfigureAwait(false);
+            await people.RunAsync(People.Names(pairs.Select(p => p.Scene), rules), info, rules, report, preview, ct).ConfigureAwait(false);
+            book.Add(scenes, info, true);
+        }
+        else
+        {
+            book.Add(scenes, [], true);
         }
 
         return (pairs, stamp, scenes);
@@ -326,6 +341,30 @@ public sealed class SyncEngine(ILibraryManager library, IProviderManager provide
             await OneAsync(item, scene, rules, c, stash, report, false, ct).ConfigureAwait(false);
         }
 
+        // the performers of these titles, and the ones that were changed themselves
+        var handled = todo.Values.Select(x => x.Scene).OfType<StashScene>().Where(s => Rules.IsReady(s, rules)).ToList();
+        var info = new List<StashPerson>();
+        if (c.PeopleInfo)
+        {
+            var names = People.Names(handled, rules);
+            if (names.Count > 0)
+            {
+                info.AddRange(await stash.PeopleAsync(null, names.Values.Distinct().ToList(), ct).ConfigureAwait(false));
+            }
+
+            foreach (var p in (await stash.PeopleAsync(from, null, ct).ConfigureAwait(false)).Where(p => !data.SeenPeople.TryGetValue(p.Id, out var seen) || seen != p.UpdatedAt))
+            {
+                data.SeenPeople[p.Id] = p.UpdatedAt;
+                if (info.All(x => x.Id != p.Id) && names.TryAdd(p.Name, p.Id))
+                {
+                    info.Add(p);
+                }
+            }
+
+            await people.RunAsync(names, info, rules, report, false, ct).ConfigureAwait(false);
+        }
+
+        book.Add(handled, info, false);
         data.Watermark = recent.Aggregate(data.Watermark, (a, s) => StampWindow.Later(a, s.UpdatedAt));
         data.Seen = recent.ToDictionary(s => s.Id, s => s.UpdatedAt);
         data.Pending.ExceptWith(settled);

@@ -53,6 +53,33 @@ public sealed class StashClient(HttpClient http, string url, string apiKey)
     public Task<List<StashScene>> ChangedSinceAsync(string stashTime, CancellationToken ct)
         => PagesAsync(new { updated_at = new { value = stashTime, modifier = "GREATER_THAN" } }, null, ct);
 
+    /// <summary>Performers: all of them, the ones changed after a moment, or just these ids.</summary>
+    public async Task<List<StashPerson>> PeopleAsync(string? changedSince, IReadOnlyCollection<string>? ids, CancellationToken ct)
+    {
+        var all = new Dictionary<string, StashPerson>(StringComparer.Ordinal);
+        for (var page = 1; ; page++)
+        {
+            var data = await QueryAsync(
+                $"query($f:FindFilterType,$p:PerformerFilterType,$ids:[ID!]){{findPerformers(filter:$f,performer_filter:$p,ids:$ids){{count performers{{{StashPerson.Fields}}}}}}}",
+                new { f = new { page, per_page = PageSize, sort = "id", direction = "ASC" }, p = changedSince is null ? null : new { updated_at = new { value = changedSince, modifier = "GREATER_THAN" } }, ids },
+                ct).ConfigureAwait(false);
+            var found = data.GetProperty("findPerformers");
+            var people = found.GetProperty("performers").EnumerateArray().Select(StashPerson.Parse).ToList();
+            people.ForEach(p => all[p.Id] = p);
+            if (people.Count == 0 || ids is not null || page * PageSize >= found.GetProperty("count").GetInt32())
+            {
+                return [.. all.Values];
+            }
+        }
+    }
+
+    /// <summary>The camera icon Stash shows for a studio without a logo. Older plugins saved it as if it were one.</summary>
+    public async Task<byte[]> StudioPlaceholderAsync(string studioId, CancellationToken ct)
+    {
+        using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Get, $"{_base}/studio/{studioId}/image?default=true"), ct).ConfigureAwait(false);
+        return response.IsSuccessStatusCode ? await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false) : [];
+    }
+
     public async Task<string> LatestChangeAsync(CancellationToken ct)
     {
         var data = await QueryAsync("{findScenes(filter:{per_page:1,sort:\"updated_at\",direction:DESC}){scenes{updated_at}}}", null, ct).ConfigureAwait(false);

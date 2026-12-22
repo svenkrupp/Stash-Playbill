@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { deflateSync } from 'node:zlib';
 
 const KEY = 'test-key';
-let scenes = [], bad = [], asked = 0;
+let people = [], scenes = [], bad = [], asked = 0;
 
 // a plain coloured png, so pictures can be told apart by size
 function png(w, h, rgb) {
@@ -18,11 +18,15 @@ function png(w, h, rgb) {
 // real studio logos are often svg
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 100"><rect width="300" height="100" rx="20" fill="#3355ff"/></svg>';
 
+const camera = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M1 3h5v4H1z"/></svg>';
+const sid = n => String([...n].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7));
+const person = (p, base) => ({ disambiguation: '', gender: null, birthdate: null, death_date: null, country: '', rating100: null, alias_list: [], details: '', updated_at: '2026-01-01T00:00:00Z', urls: [], tags: [], stash_ids: [], ...p, image_path: `${base}/performer/${p.id}/image?t=1${p.nopic ? '&default=true' : ''}` });
+
 function out(s, base) {
   const img = p => p && base + p;
   return { code: '', details: '', director: '', date: null, rating100: null, organized: false, urls: [], stash_ids: [], tags: [], performers: [], studio: null, ...s,
     files: [{ path: s.path }], paths: { screenshot: img(`/scene/${s.id}/screenshot?t=1`) },
-    studio: s.studio ? { ...s.studio, image_path: img('/studio/1/image?t=1'), parent_studio: s.studio.parent_studio ? { ...s.studio.parent_studio, image_path: img('/studio/2/image?t=1') } : null } : null,
+    studio: s.studio ? { id: sid(s.studio.name), ...s.studio, image_path: img(s.studio.nologo ? '/studio/3/image?t=1&default=true' : '/studio/1/image?t=1'), parent_studio: s.studio.parent_studio ? { id: sid(s.studio.parent_studio.name), ...s.studio.parent_studio, image_path: img('/studio/2/image?t=1') } : null } : null,
     performers: (s.performers || []).map(p => ({ disambiguation: '', gender: null, ...p, image_path: img(`/performer/${p.id}/image?t=1${p.nopic ? '&default=true' : ''}`) })) };
 }
 
@@ -31,11 +35,12 @@ createServer(async (req, res) => {
   let body = ''; for await (const c of req) body += c;
   const json = (o, code = 200) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
   if (u.pathname === '/test') {
-    if (req.method === 'POST') { const p = JSON.parse(body); const i = scenes.findIndex(s => s.id === p.id); if (i < 0) scenes.push(p); else scenes[i] = { ...scenes[i], ...p }; }
+    if (req.method === 'POST') { const p = JSON.parse(body); if (p.person) { people = people.filter(x => x.id !== p.person.id).concat(p.person); return json({}); } const i = scenes.findIndex(s => s.id === p.id); if (i < 0) scenes.push(p); else scenes[i] = { ...scenes[i], ...p }; }
     return json({ bad, asked, scenes: scenes.length });
   }
   if (req.headers.apikey !== KEY) return json({ message: 'no' }, 401);
   if (/\/(scene|studio|performer)\//.test(u.pathname)) {
+    if (u.pathname.startsWith('/studio') && u.searchParams.get('default')) { res.writeHead(200, { 'content-type': 'image/svg+xml' }); return res.end(camera); }
     res.writeHead(200, { 'content-type': u.pathname.startsWith('/studio/2') ? 'image/svg+xml' : 'image/png' });
     return res.end(u.pathname.startsWith('/scene') ? png(320, 180, [40, 80, 160]) : u.pathname.startsWith('/studio/2') ? svg : u.pathname.startsWith('/studio') ? png(200, 60, [200, 60, 60]) : png(100, 150, [60, 160, 90]));
   }
@@ -57,8 +62,8 @@ createServer(async (req, res) => {
     const per = /per_page:0/.test(text) ? 0 : /per_page:1[,}]/.test(text) ? 1 : v.f?.per_page ?? 25, page = v.f?.page ?? 1;
     data.findScenes = { count: list.length, scenes: list.slice((page - 1) * per, page * per).map(s => out(s, base)) };
   }
-  if (/findPerformer\(/.test(text)) data.findPerformer = null;
-  if (/findPerformers\(/.test(text)) data.findPerformers = { performers: [] };
+  if (/findPerformer\(/.test(text)) { const p = people.find(p => p.id === (text.match(/findPerformer\(id:"?(\d+)/) || [])[1]); data.findPerformer = p ? person(p, base) : null; }
+  if (/findPerformers\(/.test(text)) { const f = v.p?.updated_at?.value; const l = people.map(p => person(p, base)).filter(p => (!v.ids || v.ids.includes(p.id)) && (!f || p.updated_at > f)); data.findPerformers = { count: l.length, performers: l }; }
   if (/findStudio\(/.test(text)) data.findStudio = null;
   if (/findStudios\(/.test(text)) data.findStudios = { studios: [] };
   json({ data });

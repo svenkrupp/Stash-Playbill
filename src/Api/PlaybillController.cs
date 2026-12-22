@@ -20,7 +20,7 @@ namespace StashPlaybill.Api;
 [ApiController]
 [Route("StashPlaybill")]
 [Authorize(Policy = Policies.RequiresElevation)]
-public sealed class PlaybillController(SyncEngine engine, SyncState state, ILibraryManager library, IPluginManager plugins, IHttpClientFactory http, ILogger<PlaybillController> logger) : ControllerBase
+public sealed class PlaybillController(SyncEngine engine, Pictures pictures, SyncState state, ILibraryManager library, IPluginManager plugins, IHttpClientFactory http, ILogger<PlaybillController> logger) : ControllerBase
 {
     // the same spelling whatever Jellyfin's own setting is
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -63,6 +63,14 @@ public sealed class PlaybillController(SyncEngine engine, SyncState state, ILibr
 
     [HttpPost("Run")]
     public ActionResult Run() => Start(RunKind.Full);
+
+    /// <summary>Makes the card of every studio from Stash again.</summary>
+    [HttpPost("Redraw")]
+    public ActionResult Redraw()
+    {
+        pictures.RedrawStudios = true;
+        return Start(RunKind.Pictures);
+    }
 
     // the page asks Status for the progress
     private ActionResult Start(RunKind kind)

@@ -111,5 +111,21 @@ Is("a network is no studio as well", Plan(new() { Networks = true, Studios = tru
 Is("performers once per title", Plan(new() { Performers = true, PerformerMin = 3 }), "Anna A(performer):3");
 Is("same name shares one", Plan(new() { Performers = true, Studios = true, Skip = RuleSet.Names("anna a\nOne\nTwo\nNet\nKim K") }), "Solo(performer + studio):2");
 
+var anna = StashPerson.Parse(JsonDocument.Parse("""{"id":"1","name":"Anna A","birthdate":"1990-02-03","death_date":null,"country":"CZ","rating100":null,"alias_list":["Ann","Annie"],"details":"","updated_at":"x","urls":["nope","https://a.example/anna"],"tags":[{"name":"HD"},{"name":"Tall"}],"stash_ids":[{"endpoint":"https://theporndb.net/graphql","stash_id":"t"},{"endpoint":"https://stashdb.org/graphql","stash_id":"abc"}]}""").RootElement);
+Is("links", anna.Links, new StashLinks("https://a.example/anna", "abc"));
+Is("country written out as it is", StashPerson.CountryName("Brazil"), "Brazil");
+Is("country code", StashPerson.CountryName("BR"), "Brazil");
+Is("empty page gets everything", J(PersonRules.Changes(new CurrentPage(), anna, strict)), "birthday|country|aliases|tags");
+var page = new CurrentPage { Born = new DateTime(1990, 2, 3), Places = [anna.Country], Aliases = "Ann, Annie", Tags = ["Tall"], Overview = "own", Genres = ["x"] };
+Is("nothing left, own bio stays", J(PersonRules.Changes(page, anna, strict)), "");
+Is("locked person", J(PersonRules.Changes(new CurrentPage { Locked = new HashSet<string> { "*" } }, anna, strict)), "");
+
+Rgb[] Fill(params (int N, Rgb C)[] x) => x.SelectMany(y => Enumerable.Repeat(y.C, y.N)).ToArray();
+Rgb white = new(255, 255, 255), black = new(0, 0, 0), pink = new(255, 150, 220);
+Is("white logo: dark card", CardColor.For(Fill((100, white)), 0.3).R < 80, true);
+Is("black logo: pale card", CardColor.For(Fill((100, black)), 0.3).R > 180, true);
+Is("black and pink: gray card", CardColor.For(Fill((30, black), (70, pink)), 0.5).R is > 90 and < 140, true);
+Is("nothing to see", CardColor.For([], 0).R, 32d);
+
 Console.WriteLine($"{ran - failed} of {ran} ok");
 return failed == 0 ? 0 : 1;

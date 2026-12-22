@@ -1,6 +1,6 @@
 // The whole thing on a real Jellyfin: both plugins, a fake Stash, and the situations Playbill is made for.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const JF = process.env.JF || 'http://127.0.0.1:8096', STASH = 'http://127.0.0.1:9999', MEDIA = process.env.MEDIA;
 const ID = '6f0b1f3e-6c0a-4a53-9b0e-3f6f5b2f7c41';
@@ -23,6 +23,9 @@ const net = { name: 'Site One', parent_studio: { name: 'Big Network' } };
 file('Other/Site One/first.mp4'); file('Other/Site One/second.mp4'); file('Other/Site One/third.mp4'); file('Movies/Real Movie (1999)/Real Movie (1999).mp4');
 await stash({ id: '7', path: '/media/Other/Site One/first.mp4', title: 'First Scene', details: 'About the first.', director: 'Dan Director', date: '2020-05-06', rating100: 80, organized: true, studio: net, tags: [{ name: 'HD' }, { name: 'Outdoor' }], performers: [anna, bob, kim], updated_at: '2026-01-01T00:00:00Z' });
 await stash({ id: '8', path: '/media/Other/Site One/second.mp4', title: '', updated_at: '2026-01-01T00:00:00Z' });
+
+const human = p => fetch(STASH + '/test', { method: 'POST', body: JSON.stringify({ person: p }) });
+await human({ ...anna, birthdate: '1990-02-03', country: 'CZ', alias_list: ['Ann', 'Annie'], tags: [{ name: 'Tall' }], urls: ['https://a.example/anna'], stash_ids: [{ endpoint: 'https://stashdb.org/graphql', stash_id: 'abc' }] });
 
 // Jellyfin's first start
 await until('Jellyfin is up', async () => (await fetch(JF + '/System/Info/Public')).ok, 120);
@@ -77,6 +80,12 @@ ok('the genre from the file stays', first.Genres, ['Adult']);
 ok('network and studio', studios(first), ['Big Network', 'Site One']);
 ok('performer photo is there', !!(first.People.find(p => p.Name === 'Anna Ax').PrimaryImageTag));
 const still = await get('second');
+const annaPage = async () => full((await get('first')).People.find(p => p.Name === 'Anna Ax'));
+let page = await annaPage();
+ok('her page is filled', [page.PremiereDate?.slice(0, 10), page.ProductionLocations, page.OriginalTitle, page.Tags], ['1990-02-03', ['Czechia'], 'Ann, Annie', ['Tall']]);
+const link = (i, n) => (i.ExternalUrls || []).find(x => x.Name === n)?.Url;
+ok('her links', [link(page, 'Stash'), link(page, 'StashDB'), link(page, 'Website')], ['http://127.0.0.1:9999/performers/1', 'https://stashdb.org/performers/abc', 'https://a.example/anna']);
+ok('a link to the scene', link(first, 'Stash'), 'http://127.0.0.1:9999/scenes/7');
 ok('a half-filled scene is left alone', [still.Name, studios(still)], ['second', []]);
 
 // Stash gets filled in after Jellyfin scanned: the reason this exists
@@ -94,6 +103,9 @@ ok('third studio', third && studios(third), ['Site Two']);
 await jf('POST', `/Items/${first.Id}/Refresh?metadataRefreshMode=FullRefresh&imageRefreshMode=Default&replaceAllMetadata=true&replaceAllImages=false`);
 await until('he is back for a moment', async () => people(await get('first')).includes('Actor:Bob Bee'), 40);
 await until('and gone again', async () => !people(await get('first')).some(p => /Bob|Dan/.test(p)));
+
+await human({ ...anna, birthdate: '1991-02-03', country: 'CZ', alias_list: ['Ann'], updated_at: new Date().toISOString().slice(0, 19) + 'Z' });
+await until('a change on a performer arrives', async () => { const p = await annaPage(); return p.PremiereDate?.startsWith('1991-02-03') && p.OriginalTitle === 'Ann'; });
 
 // a locked field stays
 first = await get('first');
@@ -141,6 +153,10 @@ ok('all have a poster or backdrop', Object.values(b).map(x => x.BackdropImageTag
 const pic = async (id, type) => { const r = await fetch(`${JF}/Items/${id}/Images/${type}`); if (!r.ok) return false; const d = Buffer.from(await r.arrayBuffer()); mkdirSync('shots', { recursive: true }); writeFileSync(`shots/card-${id.slice(0, 6)}.jpg`, d); return d.length > 500; };
 const st = Object.fromEntries((await jf('GET', `/Studios?userId=${user}`)).Items.map(x => [x.Name, x]));
 ok('studio cards, from a png and an svg', [await pic(st['Site One'].Id, 'Thumb'), await pic(st['Big Network'].Id, 'Thumb')], [true, true]);
+ok('collections have the logo, a performer has none', Object.entries(b).map(([n, x]) => [n, !!x.ImageTags.Logo]).sort(), [['Anna Ax', false], ['Big Network', true], ['Site One', true]]);
+ok('a collection links to Stash', /\/studios\/\d+$/.test(link(await full(b['Site One']), 'Stash')), true);
+const xml = execFileSync('docker', ['exec', 'jf', 'sh', '-c', 'cat "$(find /config -path "*Site One*collection.xml")"']).toString();
+ok('Jellyfin can write the collection file', [/<\/Item>\s*$/.test(xml), (xml.match(/<CollectionItem>/g) || []).length], [true, 4]);
 ok('performer backdrop', (await full(first.People.find(p => p.Name === 'Anna Ax'))).BackdropImageTags.length, 1);
 ok('nothing failed', [s.collections.failed, s.pictures.failed], [0, 0]);
 await jf('POST', `/Items/${b['Big Network'].Id}`, { ...(await full(b['Big Network'])), Name: 'My Network' });
@@ -153,6 +169,22 @@ ok('taken out of our own collection', await inside(b['My Network']), ['fourth'])
 ok('a renamed one is not made again, and Site Two has two now', Object.keys(b).sort(), ['Anna Ax', 'My Network', 'Site One', 'Site Two']);
 ok('left in the older one', (await inside(b['Site One'])).includes('first'), true);
 
+// a studio without a logo gets its name, and the camera icon an older plugin saved as a logo goes
+await stash({ id: '9', studio: { name: 'No Logo Films', nologo: true } });
+await until('the studio without a logo is in', async () => studios(await get('third')).join() === 'No Logo Films');
+const camera = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M1 3h5v4H1z"/></svg>';
+const up = async (id, type, mime, data) => { const r = await fetch(`${JF}/Items/${id}/Images/${type}`, { method: 'POST', headers: { Authorization: `MediaBrowser Client="test", Device="ci", DeviceId="ci", Version="1", Token="${token}"`, 'content-type': mime }, body: Buffer.from(data).toString('base64') }); if (!r.ok) throw new Error('upload ' + r.status); };
+const thirdId = (await get('third')).Id;
+await jf('DELETE', `/Items/${thirdId}/Images/Logo`).catch(() => {});
+await up(thirdId, 'Logo', 'image/svg+xml', camera);
+ok('camera icon is there', !!(await get('third')).ImageTags.Logo, true);
+const siteCard = st['Site One'].Id, before2 = (await full({ Id: siteCard })).ImageTags.Thumb;
+await jf('POST', '/StashPlaybill/Redraw'); await sleep(1000); await idle(); await sleep(1000);
+ok('camera icon is gone', !!(await get('third')).ImageTags.Logo, false);
+const st2 = Object.fromEntries((await jf('GET', `/Studios?userId=${user}`)).Items.map(x => [x.Name, x]));
+ok('the name is the card', await pic(st2['No Logo Films'].Id, 'Thumb'), true);
+ok('redraw makes them again', (await full({ Id: siteCard })).ImageTags.Thumb !== before2, true);
+
 // nothing left to do, nothing touched that isn't ours
 await jf('POST', '/StashPlaybill/Run'); await sleep(1500); await idle();
 s = await jf('GET', '/StashPlaybill/Status');
@@ -163,5 +195,20 @@ const t = await (await fetch(STASH + '/test')).json();
 ok('nothing was written to Stash', t.bad, []);
 const code = await fetch(JF + '/StashPlaybill/Status').then(r => r.status);
 ok('no login, no answer', code, 401);
+// the older plugin goes
+execFileSync('docker', ['exec', 'jf', 'sh', '-c', 'rm -rf "/config/plugins/Stash (Extended)_1.3.0.0"']);
+execFileSync('docker', ['restart', 'jf']);
+await sleep(5000);
+await until('Jellyfin is back', async () => (await fetch(JF + '/System/Info/Public')).ok && (await jf('GET', '/StashPlaybill/Status')).version, 120);
+ok('only ours is left', (await jf('GET', '/Plugins')).filter(p => /Stash/.test(p.Name)).map(p => p.Name), ['Stash Playbill']);
+ok('and it knows', (await jf('GET', '/StashPlaybill/Status')).olderPlugin, false);
+await sleep(35000); await idle();
+file('Other/Site One/fifth.mp4');
+await stash({ id: '11', path: '/media/Other/Site One/fifth.mp4', title: 'Fifth Scene', studio: net, performers: [bob, kim] });
+await scan();
+await until('a new file without the older plugin', async () => { const i = await get('fifth'); return i?.Name === 'Fifth Scene' && people(i).join() === 'Actor:Kim Kay' && i.BackdropImageTags.length === 1; });
+ok('links stay', link(await get('second'), 'Stash'), 'http://127.0.0.1:9999/scenes/8');
+ok('pages stay', (await annaPage()).PremiereDate?.slice(0, 10), '1991-02-03');
+
 console.log(`\n${ran - failed} of ${ran} ok, Stash was asked ${t.asked} times`);
 process.exit(failed ? 1 : 0);

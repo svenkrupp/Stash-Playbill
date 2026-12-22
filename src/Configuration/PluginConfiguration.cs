@@ -42,6 +42,9 @@ public class PluginConfiguration : BasePluginConfiguration
 
     public string AlwaysShowPeople { get; set; } = string.Empty;
 
+    /// <summary>Gets or sets a value indicating whether birthday, country, aliases and tags go on performers' pages.</summary>
+    public bool PeopleInfo { get; set; } = true;
+
     public bool AddDisambiguation { get; set; }
 
     public string ContentRating { get; set; } = "XXX";
@@ -78,6 +81,8 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool PicCollectionPoster { get; set; } = true;
 
     public bool PicCollectionBackdrop { get; set; } = true;
+
+    public bool PicCollectionLogo { get; set; } = true;
 
     public bool PicStudio { get; set; } = true;
 

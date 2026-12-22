@@ -48,7 +48,7 @@
       <span id="pb-state" class="pb-dim" role="status"></span>
     </div>
     <div id="pb-bar" class="pb-bar hide"><i></i></div>
-    <div id="pb-older" class="fieldDescription hide">The older Stash plugin is still on. That works: it fills a title first, Playbill puts it right after.</div>
+    <div id="pb-older" class="fieldDescription hide">The older Stash plugin is still on. Playbill does all of its work now, so you can uninstall it.</div>
   </div>
 
   <div id="pb-report"></div>
@@ -81,6 +81,7 @@
     <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="HideMen" type="checkbox" is="emby-checkbox" /><span>Leave out men</span></label></div>
     <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="HideTransMen" type="checkbox" is="emby-checkbox" /><span>Leave out trans men</span></label></div>
     <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="HideDirectors" type="checkbox" is="emby-checkbox" /><span>Leave out directors</span></label></div>
+    <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="PeopleInfo" type="checkbox" is="emby-checkbox" /><span>Birthday, country, aliases and tags on performers' pages</span></label></div>
     <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="AddDisambiguation" type="checkbox" is="emby-checkbox" /><span>Add Stash's extra note to names that exist twice</span></label></div>
     <div class="inputContainer"><label class="inputLabel inputLabelUnfocused" for="HidePeople">Always leave out (one name per line)</label><textarea id="HidePeople" is="emby-textarea" rows="2" class="emby-textarea"></textarea></div>
     <div class="inputContainer"><label class="inputLabel inputLabelUnfocused" for="AlwaysShowPeople">Always show (one name per line)</label><textarea id="AlwaysShowPeople" is="emby-textarea" rows="2" class="emby-textarea"></textarea></div>
@@ -120,7 +121,9 @@
     <div class="pb-sub">
       <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="PicCollectionPoster" type="checkbox" is="emby-checkbox" /><span>Collection posters</span></label></div>
       <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="PicCollectionBackdrop" type="checkbox" is="emby-checkbox" /><span>Collection backdrops</span></label></div>
-      <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="PicStudio" type="checkbox" is="emby-checkbox" /><span>Studio and network logos</span></label></div>
+      <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="PicCollectionLogo" type="checkbox" is="emby-checkbox" /><span>Collection logos</span></label></div>
+      <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="PicStudio" type="checkbox" is="emby-checkbox" /><span>Studio and network cards</span></label></div>
+      <div class="pb-row" style="margin:0 0 1em"><button id="pb-redraw" is="emby-button" type="button" class="raised"><span>Draw all studio cards again</span></button><span class="pb-dim">Replaces the ones that are there, also from before Playbill.</span></div>
       <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="PicPersonBackdrop" type="checkbox" is="emby-checkbox" /><span>Performer backdrops</span></label></div>
       <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="PicEverything" type="checkbox" is="emby-checkbox" /><span>Collections and actors of normal movies too</span></label></div>
     </div>
@@ -133,7 +136,7 @@
   var page = document.querySelector('#PlaybillPage');
   var id = '6f0b1f3e-6c0a-4a53-9b0e-3f6f5b2f7c41';
   var $ = function (x) { return page.querySelector('#' + x); };
-  var checks = ['Enabled', 'HideMen', 'HideTransMen', 'HideDirectors', 'AddDisambiguation', 'FillBackdrop', 'FillLogo', 'FillPeople', 'FillPoster', 'MakeCollections', 'StudioCollections', 'NetworkCollections', 'PerformerCollections', 'MorePictures', 'PicCollectionPoster', 'PicCollectionBackdrop', 'PicStudio', 'PicPersonBackdrop', 'PicEverything'];
+  var checks = ['Enabled', 'HideMen', 'HideTransMen', 'HideDirectors', 'PeopleInfo', 'AddDisambiguation', 'FillBackdrop', 'FillLogo', 'FillPeople', 'FillPoster', 'MakeCollections', 'StudioCollections', 'NetworkCollections', 'PerformerCollections', 'MorePictures', 'PicCollectionPoster', 'PicCollectionBackdrop', 'PicCollectionLogo', 'PicStudio', 'PicPersonBackdrop', 'PicEverything'];
   var texts = ['StashUrl', 'StashApiKey', 'PathJellyfin', 'PathStash', 'ReadyWhen', 'EveryMinutes', 'HidePeople', 'AlwaysShowPeople', 'StudioStyle', 'TagStyle', 'HideTags', 'ContentRating', 'SkipCollections'];
   var mins = ['StudioMin', 'NetworkMin', 'PerformerMin'];
   var config = null, timer = null, wasBusy = false, libsDrawn = false;
@@ -190,6 +193,8 @@
     var fields = Object.keys(r.fields);
     if (fields.length) card.append(el('div', fields.map(function (f) { return f + ' ' + num(r.fields[f]); }).join(' · '), 'fieldDescription'));
     if (r.examples.length) card.append(fold((preview ? 'What would change' : 'What changed') + (r.changed > r.examples.length ? ' (' + r.examples.length + ' of ' + num(r.changed) + ')' : ''), r.examples, example));
+    var pf = Object.keys(r.peopleFields);
+    if (r.peopleChanged) card.append(fold('Performers\' pages ' + (preview ? 'that would change: ' : 'changed: ') + num(r.peopleChanged), pf, function (k) { return line(k + ' · ' + num(r.peopleFields[k])); }));
     collections(card, r, preview);
     var filled = Object.keys(r.filled);
     if (filled.length) card.append(fold('Pictures ' + (preview ? 'that can be filled: ' : 'filled: ') + num(filled.reduce(function (n, k) { return n + r.filled[k]; }, 0)), filled, function (k) { return line(k + ' · ' + num(r.filled[k])); }));
@@ -301,6 +306,7 @@
     return false;
   });
   $('pb-preview').addEventListener('click', function () { start('Preview'); });
+  $('pb-redraw').addEventListener('click', function () { start('Redraw'); window.scrollTo(0, 0); });
   $('pb-run').addEventListener('click', function () { start('Run'); });
   $('pb-test').addEventListener('click', function () {
     $('pb-tested').textContent = 'Asking…';

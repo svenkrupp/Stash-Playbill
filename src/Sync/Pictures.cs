@@ -18,9 +18,15 @@ using StashPlaybill.Core;
 namespace StashPlaybill.Sync;
 
 /// <summary>Fills empty pictures on collections, studios and people. One that's there always stays.</summary>
-public sealed class Pictures(ILibraryManager library, IProviderManager providers, ILogger<Pictures> logger)
+public sealed class Pictures(ILibraryManager library, IProviderManager providers, SyncState state, ILogger<Pictures> logger)
 {
     private static readonly BaseItemKind[] Titles = [BaseItemKind.Movie, BaseItemKind.Series, BaseItemKind.Video];
+
+    /// <summary>Raise this when cards should look different, so the ones drawn here are made again.</summary>
+    private const string CardStyle = "2";
+
+    /// <summary>Gets or sets a value indicating whether the next run makes every Stash studio's card again, also the ones from before Playbill.</summary>
+    public bool RedrawStudios { get; set; }
 
     public async Task RunAsync(IReadOnlyList<(BaseItem Item, StashScene Scene)> pairs, PluginConfiguration c, RuleSet rules, StashClient stash, Report report, bool preview, IProgress<double> progress, CancellationToken ct)
     {
@@ -56,10 +62,16 @@ public sealed class Pictures(ILibraryManager library, IProviderManager providers
             }
         }
 
+        var logos = Logos(pairs);
+        if (c.PicCollectionLogo || c.FillLogo)
+        {
+            await LogosAsync(pairs, logos, c, stash, report, preview, ct).ConfigureAwait(false);
+        }
+
         progress.Report(0.2);
         if (c.PicStudio)
         {
-            await StudiosAsync(pairs, c, stash, report, preview, ct).ConfigureAwait(false);
+            await StudiosAsync(pairs, logos, stash, report, preview, ct).ConfigureAwait(false);
         }
 
         progress.Report(0.4);
@@ -69,35 +81,111 @@ public sealed class Pictures(ILibraryManager library, IProviderManager providers
         }
     }
 
-    private async Task StudiosAsync(IReadOnlyList<(BaseItem Item, StashScene Scene)> pairs, PluginConfiguration c, StashClient stash, Report report, bool preview, CancellationToken ct)
+    /// <summary>Each name's own logo: the network the network's, the studio the studio's. Empty = Stash has none.</summary>
+    private static Dictionary<string, string> Logos(IReadOnlyList<(BaseItem Item, StashScene Scene)> pairs)
     {
-        // each name gets its own logo: the network the network's, the studio the studio's
         var logos = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var s in pairs.Select(p => p.Scene.Studio).OfType<StashStudio>())
         {
-            if (c.StudioStyle != StudioStyle.StudioOnly && s.ParentName.Length > 0)
+            logos.TryAdd(s.Name, StashClient.IsPlaceholder(s.ImageUrl) ? string.Empty : s.ImageUrl);
+            if (s.ParentName.Length > 0)
             {
-                logos.TryAdd(s.ParentName, s.ParentImageUrl);
-            }
-
-            if (c.StudioStyle != StudioStyle.NetworkOnly || s.ParentName.Length == 0)
-            {
-                logos.TryAdd(s.Name, s.ImageUrl);
+                logos.TryAdd(s.ParentName, StashClient.IsPlaceholder(s.ParentImageUrl) ? string.Empty : s.ParentImageUrl);
             }
         }
 
-        foreach (var (name, url) in logos.Where(l => !StashClient.IsPlaceholder(l.Value)))
+        return logos;
+    }
+
+    /// <summary>Logos on collections. Stash's camera icon, saved as a logo by an older plugin, goes away everywhere.</summary>
+    private async Task LogosAsync(IReadOnlyList<(BaseItem Item, StashScene Scene)> pairs, Dictionary<string, string> logos, PluginConfiguration c, StashClient stash, Report report, bool preview, CancellationToken ct)
+    {
+        byte[] camera = [];
+        var without = pairs.Select(p => p.Scene.Studio).OfType<StashStudio>().FirstOrDefault(s => StashClient.IsPlaceholder(s.ImageUrl));
+        if (without is not null)
+        {
+            camera = await stash.StudioPlaceholderAsync(without.Id, ct).ConfigureAwait(false);
+        }
+
+        async Task<bool> EmptyAsync(BaseItem item)
+        {
+            if (!item.HasImage(ImageType.Logo, 0))
+            {
+                return true;
+            }
+
+            if (camera.Length == 0 || Local(item, ImageType.Logo) is not { } file || new FileInfo(file).Length != camera.Length
+                || !(await File.ReadAllBytesAsync(file, ct).ConfigureAwait(false)).AsSpan().SequenceEqual(camera))
+            {
+                return false;
+            }
+
+            await TryAsync(item.Name, "camera icons removed", report, preview, async () =>
+            {
+                await item.DeleteImageAsync(ImageType.Logo, 0).ConfigureAwait(false);
+                return true;
+            }).ConfigureAwait(false);
+            return true;
+        }
+
+        if (c.PicCollectionLogo)
+        {
+            foreach (var set in library.GetItemList(new InternalItemsQuery { IncludeItemTypes = [BaseItemKind.BoxSet], Recursive = true }).OfType<BoxSet>())
+            {
+                ct.ThrowIfCancellationRequested();
+                var name = state.Data.Made.GetValueOrDefault(set.Id) ?? set.Name.Trim();
+                if (logos.TryGetValue(name, out var url) && await EmptyAsync(set).ConfigureAwait(false) && url.Length > 0)
+                {
+                    await TryAsync(name, "collection logos", report, preview, async () =>
+                        await stash.ImageAsync(url, ct).ConfigureAwait(false) is { } logo && await SaveAsync(set, ImageType.Logo, logo, ct).ConfigureAwait(false)).ConfigureAwait(false);
+                }
+            }
+        }
+
+        if (c.FillLogo)
+        {
+            foreach (var (item, _) in pairs.Where(p => p.Scene.Studio is { } s && StashClient.IsPlaceholder(s.ImageUrl)))
+            {
+                ct.ThrowIfCancellationRequested();
+                await EmptyAsync(item).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private async Task StudiosAsync(IReadOnlyList<(BaseItem Item, StashScene Scene)> pairs, Dictionary<string, string> logos, StashClient stash, Report report, bool preview, CancellationToken ct)
+    {
+        var redraw = RedrawStudios;
+        var used = pairs.SelectMany(p => p.Item.Studios).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, url) in logos)
         {
             ct.ThrowIfCancellationRequested();
-            if (library.GetStudio(name) is not { } studio || studio.HasImage(ImageType.Thumb, 0))
+            var made = CardStyle + "|" + url;
+            if (!used.Contains(name) || library.GetStudio(name) is not { } studio)
+            {
+                continue;
+            }
+
+            // a card from someone else stays, unless asked. One of ours follows the logo in Stash.
+            if (studio.HasImage(ImageType.Thumb, 0) && !redraw && !(state.Data.Cards.TryGetValue(name, out var was) && was != made))
             {
                 continue;
             }
 
             await TryAsync(name, "studio logos", report, preview, async () =>
-                await stash.ImageAsync(url, ct).ConfigureAwait(false) is { } logo && Drawing.StudioCard(logo) is { } card
-                    && await SaveAsync(studio, ImageType.Thumb, card, ct).ConfigureAwait(false)).ConfigureAwait(false);
+            {
+                var card = url.Length == 0 ? Drawing.NameCard(name)
+                    : await stash.ImageAsync(url, ct).ConfigureAwait(false) is { } logo ? Drawing.StudioCard(logo) : null;
+                if (card is null || !await SaveAsync(studio, ImageType.Thumb, card, ct).ConfigureAwait(false))
+                {
+                    return false;
+                }
+
+                state.Data.Cards[name] = made;
+                return true;
+            }).ConfigureAwait(false);
         }
+
+        RedrawStudios &= preview;
     }
 
     private async Task PeopleAsync(IReadOnlyList<(BaseItem Item, StashScene Scene)> pairs, PluginConfiguration c, RuleSet rules, Report report, bool preview, IProgress<double> progress, CancellationToken ct)

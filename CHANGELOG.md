@@ -1,5 +1,9 @@
 # What's new
 
+## 0.3.0.0
+
+Everything the older Stash plugin did, so it can go: birthday, country, aliases and tags on performers, links to Stash, StashDB and the website, and logos on collections. Studio cards pick a background the logo stands out from, and studios without a logo get their name. Stash's camera icon is no longer used as a logo, and new files are looked at after a minute.
+
 ## 0.2.1.0
 
 Preview and Run now wait their turn. Before, pressing Preview with unsaved changes did nothing: saving starts a check, and the preview was turned away.

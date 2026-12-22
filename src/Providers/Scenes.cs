@@ -89,7 +89,7 @@ public sealed class Scenes(IHttpClientFactory http, ILogger<Scenes> logger) : IR
         => Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
 }
 
-/// <summary>The scene id in "Edit metadata", and the link to Stash on the page.</summary>
+/// <summary>The id in "Edit metadata".</summary>
 public sealed class SceneId : IExternalId
 {
     public string ProviderName => Plugin.PluginName;
@@ -98,18 +98,5 @@ public sealed class SceneId : IExternalId
 
     public ExternalIdMediaType? Type => null;
 
-    public bool Supports(IHasProviderIds item) => item is Video or Person;
-}
-
-public sealed class SceneLink : IExternalUrlProvider
-{
-    public string Name => Plugin.PluginName;
-
-    public IEnumerable<string> GetExternalUrls(BaseItem item)
-    {
-        if (item is Video or Person && item.TryGetProviderId(SyncEngine.IdKey, out var id))
-        {
-            yield return $"{StashClient.Clean(Plugin.Instance.Configuration.StashUrl)}/{(item is Person ? "performers" : "scenes")}/{id}";
-        }
-    }
+    public bool Supports(IHasProviderIds item) => item is Video or Person or MediaBrowser.Controller.Entities.Movies.BoxSet;
 }

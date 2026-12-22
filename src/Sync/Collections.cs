@@ -3,11 +3,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Xml;
 using Jellyfin.Data.Enums;
 using MediaBrowser.Controller.Collections;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Library;
+using MediaBrowser.Model.Entities;
 using Microsoft.Extensions.Logging;
 using StashPlaybill.Core;
 
@@ -25,6 +27,7 @@ public sealed class Collections(ILibraryManager library, ICollectionManager mana
             p.Scene.Studio?.Name ?? string.Empty,
             p.Scene.Studio?.ParentName ?? string.Empty,
             Rules.Build(p.Scene, people).People?.Where(x => !x.IsDirector).Select(x => x.Name).ToList() ?? [])).ToList();
+        var pages = Pages(pairs.Select(p => p.Scene), people);
         var made = state.Data.Made;
         var known = library.GetItemList(new InternalItemsQuery { IncludeItemTypes = [BaseItemKind.BoxSet], Recursive = true }).OfType<BoxSet>()
             .OrderByDescending(b => made.ContainsKey(b.Id))
@@ -35,7 +38,7 @@ public sealed class Collections(ILibraryManager library, ICollectionManager mana
             ct.ThrowIfCancellationRequested();
             try
             {
-                report.Collections.Add(await OneAsync(want, known.GetValueOrDefault(want.Name.Trim()), preview).ConfigureAwait(false));
+                report.Collections.Add(await OneAsync(want, known.GetValueOrDefault(want.Name.Trim()), pages.GetValueOrDefault(want.Name), preview).ConfigureAwait(false));
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
@@ -45,7 +48,7 @@ public sealed class Collections(ILibraryManager library, ICollectionManager mana
         }
     }
 
-    private async Task<CollectionLine> OneAsync(WantedCollection want, BoxSet? set, bool preview)
+    private async Task<CollectionLine> OneAsync(WantedCollection want, BoxSet? set, string? page, bool preview)
     {
         if (set is null)
         {
@@ -59,6 +62,7 @@ public sealed class Collections(ILibraryManager library, ICollectionManager mana
                     ItemIdList = want.Titles.Select(id => id.ToString("N")).ToList(),
                 }).ConfigureAwait(false);
                 state.Data.Made[set.Id] = want.Name.Trim();
+                await TidyAsync(set, page).ConfigureAwait(false);
             }
 
             return new CollectionLine(want.Name, want.Kind, want.Titles.Count, true, want.Titles.Count, 0, 0);
@@ -72,6 +76,7 @@ public sealed class Collections(ILibraryManager library, ICollectionManager mana
         var remove = state.Data.Made.ContainsKey(set.Id) ? others : [];
         if (!preview)
         {
+            await TidyAsync(set, page).ConfigureAwait(false);
             if (add.Count > 0)
             {
                 await manager.AddToCollectionAsync(set.Id, add).ConfigureAwait(false);
@@ -84,5 +89,48 @@ public sealed class Collections(ILibraryManager library, ICollectionManager mana
         }
 
         return new CollectionLine(want.Name, want.Kind, want.Titles.Count, false, add.Count, remove.Count, others.Count - remove.Count);
+    }
+
+    /// <summary>The page in Stash for every name: studios/7 or performers/3.</summary>
+    private static Dictionary<string, string> Pages(IEnumerable<StashScene> scenes, RuleSet rules)
+    {
+        var pages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var all = scenes.ToList();
+        foreach (var s in all.Select(x => x.Studio).OfType<StashStudio>())
+        {
+            pages.TryAdd(s.Name, "studios/" + s.Id);
+            if (s.ParentName.Length > 0)
+            {
+                pages.TryAdd(s.ParentName, "studios/" + s.ParentId);
+            }
+        }
+
+        foreach (var (name, id) in People.Names(all, rules))
+        {
+            pages.TryAdd(name, "performers/" + id);
+        }
+
+        return pages;
+    }
+
+    /// <summary>
+    /// Jellyfin writes a collection's titles to collection.xml, with every id as an element name. The older plugin's
+    /// "Stash (Extended)" can't be one, so that file was cut off halfway. Those ids go, ours comes.
+    /// </summary>
+    private async Task TidyAsync(BoxSet set, string? page)
+    {
+        var bad = set.ProviderIds.Keys.Where(k => !XmlReader.IsName(k + "Id")).ToList();
+        if (bad.Count == 0 && (page is null || (set.ProviderIds.TryGetValue(SyncEngine.IdKey, out var old) && old == page)))
+        {
+            return;
+        }
+
+        bad.ForEach(k => set.ProviderIds.Remove(k));
+        if (page is not null)
+        {
+            set.SetProviderId(SyncEngine.IdKey, page);
+        }
+
+        await library.UpdateItemAsync(set, set.GetParent(), ItemUpdateType.MetadataEdit, CancellationToken.None).ConfigureAwait(false);
     }
 }

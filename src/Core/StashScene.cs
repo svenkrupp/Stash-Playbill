@@ -10,13 +10,88 @@ namespace StashPlaybill.Core;
 public sealed record StashPerformer(string Id, string Name, string Disambiguation, string Gender, string ImageUrl);
 
 /// <summary>Studio plus the network above it (empty when there is none).</summary>
-public sealed record StashStudio(string Name, string ImageUrl, string ParentName, string ParentImageUrl);
+public sealed record StashStudio(string Name, string ImageUrl, string ParentName, string ParentImageUrl)
+{
+    public string Id { get; init; } = string.Empty;
+
+    public string ParentId { get; init; } = string.Empty;
+}
+
+/// <summary>Where something can be found outside Jellyfin. Empty = nowhere.</summary>
+public sealed record StashLinks(string Website, string StashDb)
+{
+    internal static StashLinks Parse(JsonElement e) => new(
+        StashScene.List(e, "urls", x => x.ValueKind == JsonValueKind.String ? x.GetString()!.Trim() : string.Empty)
+            .FirstOrDefault(x => Uri.TryCreate(x, UriKind.Absolute, out var u) && u.Scheme is "http" or "https") ?? string.Empty,
+        StashScene.Items(e, "stash_ids").Where(x => StashScene.Str(x, "endpoint").Contains("stashdb.org", StringComparison.OrdinalIgnoreCase)).Select(x => StashScene.Str(x, "stash_id")).FirstOrDefault() ?? string.Empty);
+}
+
+/// <summary>Everything Playbill shows on a performer's page.</summary>
+public sealed record StashPerson
+{
+    public const string Fields = "id name disambiguation birthdate death_date country rating100 alias_list details updated_at urls tags{name} stash_ids{endpoint stash_id}";
+
+    public string Id { get; init; } = string.Empty;
+
+    public string Name { get; init; } = string.Empty;
+
+    public string UpdatedAt { get; init; } = string.Empty;
+
+    public DateTime? Born { get; init; }
+
+    public DateTime? Died { get; init; }
+
+    public string Country { get; init; } = string.Empty;
+
+    public string Details { get; init; } = string.Empty;
+
+    public int? Rating100 { get; init; }
+
+    public IReadOnlyList<string> Aliases { get; init; } = [];
+
+    public IReadOnlyList<string> Tags { get; init; } = [];
+
+    public StashLinks Links { get; init; } = new(string.Empty, string.Empty);
+
+    public static StashPerson Parse(JsonElement e) => new()
+    {
+        Id = StashScene.Str(e, "id"),
+        Name = StashScene.Str(e, "name"),
+        UpdatedAt = StashScene.Str(e, "updated_at"),
+        Born = StashScene.ParseDate(StashScene.Str(e, "birthdate")),
+        Died = StashScene.ParseDate(StashScene.Str(e, "death_date")),
+        Country = CountryName(StashScene.Str(e, "country")),
+        Details = StashScene.Str(e, "details"),
+        Rating100 = e.TryGetProperty("rating100", out var r) && r.ValueKind == JsonValueKind.Number ? r.GetInt32() : null,
+        Aliases = StashScene.List(e, "alias_list", x => x.ValueKind == JsonValueKind.String ? x.GetString()!.Trim() : string.Empty),
+        Tags = StashScene.List(e, "tags", t => StashScene.Str(t, "name")),
+        Links = StashLinks.Parse(e),
+    };
+
+    // Stash has "US" for most and a written-out name for some
+    internal static string CountryName(string country)
+    {
+        if (country.Length != 2)
+        {
+            return country;
+        }
+
+        try
+        {
+            return new RegionInfo(country.ToUpperInvariant()).EnglishName;
+        }
+        catch (ArgumentException)
+        {
+            return country;
+        }
+    }
+}
 
 /// <summary>One Stash scene, only the parts Playbill uses.</summary>
 public sealed record StashScene
 {
-    public const string Fields = "id title code details director date rating100 organized updated_at files{path} paths{screenshot} "
-        + "studio{name image_path parent_studio{name image_path}} tags{name} performers{id name disambiguation gender image_path}";
+    public const string Fields = "id title code details director date rating100 organized updated_at files{path} paths{screenshot} urls stash_ids{endpoint stash_id} "
+        + "studio{id name image_path parent_studio{id name image_path}} tags{name} performers{id name disambiguation gender image_path}";
 
     public string Id { get; init; } = string.Empty;
 
@@ -40,6 +115,8 @@ public sealed record StashScene
 
     public StashStudio? Studio { get; init; }
 
+    public StashLinks Links { get; init; } = new(string.Empty, string.Empty);
+
     public IReadOnlyList<string> Paths { get; init; } = [];
 
     public IReadOnlyList<string> Tags { get; init; } = [];
@@ -52,7 +129,11 @@ public sealed record StashScene
         if (e.TryGetProperty("studio", out var s) && s.ValueKind == JsonValueKind.Object)
         {
             var hasParent = s.TryGetProperty("parent_studio", out var p) && p.ValueKind == JsonValueKind.Object;
-            studio = new StashStudio(Str(s, "name"), Str(s, "image_path"), hasParent ? Str(p, "name") : string.Empty, hasParent ? Str(p, "image_path") : string.Empty);
+            studio = new StashStudio(Str(s, "name"), Str(s, "image_path"), hasParent ? Str(p, "name") : string.Empty, hasParent ? Str(p, "image_path") : string.Empty)
+            {
+                Id = Str(s, "id"),
+                ParentId = hasParent ? Str(p, "id") : string.Empty,
+            };
         }
 
         return new StashScene
@@ -68,6 +149,7 @@ public sealed record StashScene
             UpdatedAt = Str(e, "updated_at"),
             Screenshot = e.TryGetProperty("paths", out var paths) && paths.ValueKind == JsonValueKind.Object ? Str(paths, "screenshot") : string.Empty,
             Studio = studio is { Name.Length: > 0 } ? studio : null,
+            Links = StashLinks.Parse(e),
             Paths = List(e, "files", f => Str(f, "path")),
             Tags = List(e, "tags", t => Str(t, "name")),
             Performers = Items(e, "performers")
@@ -90,12 +172,12 @@ public sealed record StashScene
         return null;
     }
 
-    private static string Str(JsonElement e, string name)
+    internal static string Str(JsonElement e, string name)
         => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()!.Trim() : string.Empty;
 
-    private static IEnumerable<JsonElement> Items(JsonElement e, string name)
+    internal static IEnumerable<JsonElement> Items(JsonElement e, string name)
         => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array ? v.EnumerateArray().ToArray() : [];
 
-    private static List<string> List(JsonElement e, string name, Func<JsonElement, string> pick)
+    internal static List<string> List(JsonElement e, string name, Func<JsonElement, string> pick)
         => Items(e, name).Select(pick).Where(x => x.Length > 0).ToList();
 }

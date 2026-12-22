@@ -69,7 +69,7 @@ public sealed class SyncLoop(SyncEngine engine, SyncState state, ILibraryManager
                     await TryAsync(RunKind.Pictures, stoppingToken).ConfigureAwait(false);
                 }
 
-                await wake.WaitAsync(TimeSpan.FromMinutes(Math.Clamp(c.EveryMinutes, 1, 1440)), stoppingToken).ConfigureAwait(false);
+                await wake.WaitAsync(engine.HasFresh ? TimeSpan.FromSeconds(65) : TimeSpan.FromMinutes(Math.Clamp(c.EveryMinutes, 1, 1440)), stoppingToken).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException)

@@ -53,6 +53,11 @@ public sealed class Report
     /// <summary>Gets or sets performers Stash has no gender for. They are shown, so this is where a man can slip through.</summary>
     public SortedDictionary<string, int> NoGender { get; set; } = [];
 
+    public int PeopleChanged { get; set; }
+
+    /// <summary>Gets or sets what changes on performers' own pages, with how many.</summary>
+    public SortedDictionary<string, int> PeopleFields { get; set; } = [];
+
     /// <summary>Gets or sets every collection that belongs to a studio, network or performer, biggest first.</summary>
     public List<CollectionLine> Collections { get; set; } = [];
 
@@ -83,6 +88,8 @@ public sealed class Saved
 
     public Dictionary<string, string> Seen { get; set; } = [];
 
+    public Dictionary<string, string> SeenPeople { get; set; } = [];
+
     /// <summary>Gets or sets titles where Jellyfin wouldn't take a value, so it isn't tried again every time.</summary>
     public Dictionary<Guid, string> Stuck { get; set; } = [];
 
@@ -90,6 +97,9 @@ public sealed class Saved
 
     /// <summary>Gets or sets the collections Playbill made itself: only from those it takes titles out again. With the name they were made for, so they can be renamed.</summary>
     public Dictionary<Guid, string> Made { get; set; } = [];
+
+    /// <summary>Gets or sets the studio cards drawn here, with the logo they were made from. A new logo in Stash = a new card.</summary>
+    public Dictionary<string, string> Cards { get; set; } = [];
 
     /// <summary>Gets or sets a value indicating whether titles changed since the collections were last looked at.</summary>
     public bool CollectionsDue { get; set; }
