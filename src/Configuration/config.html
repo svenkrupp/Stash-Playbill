@@ -30,7 +30,7 @@
 #PlaybillPage .pb-pair .checkboxContainer { margin: 0; }
 #PlaybillPage .pb-pair > label { display: flex; align-items: center; gap: .6em; white-space: nowrap; }
 #PlaybillPage .pb-pair input[type=number] { width: 4.6em; }
-#PlaybillPage .pb-edit { background: rgba(127,127,127,.12); border-radius: .6em; padding: 1em; margin: 0 0 1em; }
+#PlaybillPage .pb-edit { background: rgba(127,127,127,.12); border-radius: .6em; padding: 1em; margin: 1em 0; }
 #PlaybillPage .pb-field { margin: 0 0 1.1em; }
 #PlaybillPage .pb-field input { width: 100%; box-sizing: border-box; margin: .4em 0 0; }
 #PlaybillPage .pb-chips { display: flex; flex-wrap: wrap; gap: .4em; }
@@ -167,7 +167,7 @@
       <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="PicCollectionLogo" type="checkbox" is="emby-checkbox" /><span>Collection logos</span></label></div>
       <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="PicStudio" type="checkbox" is="emby-checkbox" /><span>Studio and network cards</span></label></div>
       <div class="selectContainer"><label class="selectLabel" for="CardBackground">Behind the logo</label>
-        <select is="emby-select" id="CardBackground"><option value="Video">Blurred picture from a video, in the logo's color</option><option value="Plain">Only the color</option></select></div>
+        <select is="emby-select" id="CardBackground"><option value="Video">Blurred video picture</option><option value="Plain">Only the logo's color</option></select></div>
       <div class="selectContainer"><label class="selectLabel" for="CardGlow">Glow around the logo</label>
         <select is="emby-select" id="CardGlow"><option value="Soft">Soft</option><option value="Strong">Strong</option><option value="Off">None</option></select></div>
       <div class="pb-row" style="margin:0 0 1em"><button id="pb-redraw" is="emby-button" type="button" class="raised"><span>Draw all studio cards again</span></button><span class="pb-dim">With a picture from another video. Also replaces cards from before Playbill.</span></div>
