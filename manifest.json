@@ -6,6 +6,15 @@
     "overview": "Jellyfin follows Stash",
     "owner": "svenkrupp",
     "category": "Metadata",
-    "versions": []
+    "versions": [
+      {
+        "version": "0.1.0.0",
+        "changelog": "First version. Titles follow Stash even when Jellyfin had the file first, men and directors can be left out, empty backdrops, logos and performer photos get filled, and a preview shows everything before anything changes.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/svenkrupp/Stash-Playbill/releases/download/v0.1.0.0/stash-playbill_0.1.0.0.zip",
+        "checksum": "40691af1706f92e7dd73f91080027fed",
+        "timestamp": "2026-12-22T20:37:35Z"
+      }
+    ]
   }
 ]
