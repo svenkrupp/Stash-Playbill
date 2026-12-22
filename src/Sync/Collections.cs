@@ -20,7 +20,7 @@ public sealed record CollectionLine(string Name, string Kind, int Titles, bool N
 /// <summary>Collections from studios, networks and performers. Only titles from Stash go in.</summary>
 public sealed class Collections(ILibraryManager library, ICollectionManager manager, SyncState state, ILogger<Collections> logger)
 {
-    public async Task RunAsync(IReadOnlyList<(BaseItem Item, StashScene Scene)> pairs, CollectionRules rules, RuleSet people, Report report, bool preview, CancellationToken ct)
+    public async Task RunAsync(IReadOnlyList<(BaseItem Item, StashScene Scene)> pairs, CollectionRules rules, IReadOnlyList<OwnRule> own, RuleSet people, Report report, bool preview, CancellationToken ct)
     {
         var titles = pairs.Select(p => new CollectionTitle(
             p.Item.Id,
@@ -29,16 +29,20 @@ public sealed class Collections(ILibraryManager library, ICollectionManager mana
             Rules.Build(p.Scene, people).People?.Where(x => !x.IsDirector).Select(x => x.Name).ToList() ?? [])).ToList();
         var pages = Pages(pairs.Select(p => p.Scene), people);
         var made = state.Data.Made;
+        var ownKeys = own.Select(r => r.Key).ToHashSet();
+
+        // what's left of a rule that's gone is an ordinary collection with its name
+        string KeyOf(BoxSet b) => made.TryGetValue(b.Id, out var key) && (!key.StartsWith("rule:", StringComparison.Ordinal) || ownKeys.Contains(key)) ? key : b.Name.Trim();
         var known = library.GetItemList(new InternalItemsQuery { IncludeItemTypes = [BaseItemKind.BoxSet], Recursive = true }).OfType<BoxSet>()
             .OrderByDescending(b => made.ContainsKey(b.Id))
-            .GroupBy(b => made.GetValueOrDefault(b.Id) ?? b.Name.Trim(), StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+            .GroupBy(KeyOf, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         var keep = known.Where(k => made.ContainsKey(k.Value.Id)).Select(k => k.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var want in CollectionPlan.Make(titles, rules with { Keep = keep }))
+        foreach (var want in CollectionPlan.All(pairs.Select(p => (p.Item.Id, p.Scene)), own, CollectionPlan.Make(titles, rules with { Keep = keep })))
         {
             ct.ThrowIfCancellationRequested();
             try
             {
-                report.Collections.Add(await OneAsync(want, known.GetValueOrDefault(want.Name.Trim()), pages.GetValueOrDefault(want.Name), preview).ConfigureAwait(false));
+                report.Collections.Add(await OneAsync(want, known.GetValueOrDefault(want.Key) ?? known.GetValueOrDefault(want.Name), pages.GetValueOrDefault(want.Name), preview).ConfigureAwait(false));
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
@@ -61,7 +65,7 @@ public sealed class Collections(ILibraryManager library, ICollectionManager mana
                     IsLocked = true,
                     ItemIdList = want.Titles.Select(id => id.ToString("N")).ToList(),
                 }).ConfigureAwait(false);
-                state.Data.Made[set.Id] = want.Name.Trim();
+                state.Data.Made[set.Id] = want.Key;
                 state.Data.CollectionsTouched = DateTime.UtcNow;
                 await TidyAsync(set, page).ConfigureAwait(false);
             }
@@ -77,6 +81,16 @@ public sealed class Collections(ILibraryManager library, ICollectionManager mana
         var remove = state.Data.Made.ContainsKey(set.Id) ? others : [];
         if (!preview)
         {
+            if (state.Data.Made.ContainsKey(set.Id))
+            {
+                state.Data.Made[set.Id] = want.Key;
+                if (want.Kind == CollectionPlan.OwnKind && set.Name != want.Name)
+                {
+                    set.Name = want.Name;
+                    await library.UpdateItemAsync(set, set.GetParent(), ItemUpdateType.MetadataEdit, CancellationToken.None).ConfigureAwait(false);
+                }
+            }
+
             await TidyAsync(set, page).ConfigureAwait(false);
             if (add.Count > 0)
             {

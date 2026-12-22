@@ -6,6 +6,47 @@ using StashPlaybill.Core;
 
 namespace StashPlaybill.Configuration;
 
+/// <summary>Something picked from Stash. The name is only for the page, the id is what counts.</summary>
+public class Pick
+{
+    public string Id { get; set; } = string.Empty;
+
+    public string Name { get; set; } = string.Empty;
+}
+
+public class OwnCollection
+{
+    public string Id { get; set; } = string.Empty;
+
+    public string Name { get; set; } = string.Empty;
+
+    public Pick[] Studios { get; set; } = [];
+
+    public Pick[] Tags { get; set; } = [];
+
+    public bool AllTags { get; set; }
+
+    public Pick[] Performers { get; set; } = [];
+
+    public bool AllPerformers { get; set; }
+
+    public Pick[] NotTags { get; set; } = [];
+
+    public OwnRule Rule() => new()
+    {
+        Id = Id ?? string.Empty,
+        Name = Name ?? string.Empty,
+        Studios = Ids(Studios),
+        Tags = Ids(Tags),
+        AllTags = AllTags,
+        Performers = Ids(Performers),
+        AllPerformers = AllPerformers,
+        NotTags = Ids(NotTags),
+    };
+
+    private static List<string> Ids(Pick[]? picks) => (picks ?? []).Select(p => p.Id).Where(id => !string.IsNullOrEmpty(id)).Distinct().ToList();
+}
+
 public class PluginConfiguration : BasePluginConfiguration
 {
     /// <summary>Gets or sets a value indicating whether Playbill changes anything by itself. Off until the preview looks right.</summary>
@@ -73,6 +114,8 @@ public class PluginConfiguration : BasePluginConfiguration
 
     public int PerformerMin { get; set; } = 10;
 
+    public OwnCollection[] OwnCollections { get; set; } = [];
+
     public string SkipCollections { get; set; } = string.Empty;
 
     /// <summary>Gets or sets a value indicating whether collections, studios and people get pictures too.</summary>
@@ -94,6 +137,8 @@ public class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>Gets or sets a value indicating whether normal movies' collections and actors are filled too.</summary>
     public bool PicEverything { get; set; } = true;
+
+    public IReadOnlyList<OwnRule> OwnRules() => (OwnCollections ?? []).Select(o => o.Rule()).ToList();
 
     public CollectionRules Collections() => new()
     {

@@ -127,6 +127,27 @@ Is("black logo: pale card", CardColor.For(Fill((100, black)), 0.3).R > 180, true
 Is("black and pink: gray card", CardColor.For(Fill((30, black), (70, pink)), 0.5).R is > 90 and < 140, true);
 Is("nothing to see", CardColor.For([], 0).R, 32d);
 
+StashScene Shot(string studio, string parent, string tags, string people) => new()
+{
+    Id = "1", Studio = studio.Length == 0 ? null : new StashStudio("S" + studio, "", parent.Length == 0 ? "" : "S" + parent, "") { Id = studio, ParentId = parent },
+    TagIds = tags.Split(' '), Performers = people.Split(' ').Select(p => new StashPerformer(p, "P" + p, "", "", "")).ToList(),
+};
+var own = new OwnRule { Id = "a", Name = "Mix", Studios = ["5"], Tags = ["1", "2"], NotTags = ["9"] };
+Is("studio and one of the tags", own.Fits(Shot("5", "", "2 3", "7")), true);
+Is("a network counts for its studios", own.Fits(Shot("6", "5", "1", "7")), true);
+Is("another studio doesn't fit", own.Fits(Shot("6", "", "1", "7")), false);
+Is("no studio doesn't fit", own.Fits(Shot("", "", "1", "7")), false);
+Is("a tag that must not be there", own.Fits(Shot("5", "", "1 9", "7")), false);
+Is("all tags", (own with { AllTags = true }).Fits(Shot("5", "", "1", "7")), false);
+Is("all performers", new OwnRule { Performers = ["7", "8"], AllPerformers = true }.Fits(Shot("", "", "1", "7 8 9")), true);
+Is("only 'not' is no rule", new OwnRule { Id = "a", Name = "x", NotTags = ["1"] }.IsComplete, false);
+var all = CollectionPlan.All([(G(1), Shot("5", "", "1", "7")), (G(2), Shot("5", "", "3", "7"))],
+    [own with { Name = "One" }, own with { Id = "b", Name = "None", Tags = ["77"] }], CollectionPlan.Make(shelf, new() { Studios = true, StudioMin = 2 }));
+Is("own rule goes before the automatic one, empty ones aren't made", J(all.Select(c => $"{c.Name}({c.Kind}):{c.Titles.Count}:{c.Key}")), "One(own rule):1:rule:a");
+var auto = AutoCollections.Parse("""<C><TitleMatchPairs><TitleMatchPair><TitleMatch>Gangbang</TitleMatch><CollectionName>GB</CollectionName><MatchType>Tag</MatchType></TitleMatchPair><TitleMatchPair><TitleMatch>John Wick</TitleMatch><CollectionName>John Wick</CollectionName><MatchType>Title</MatchType></TitleMatchPair></TitleMatchPairs><ExpressionCollections><E><CollectionName>Bus inter</CollectionName><Expression>STUDIO "Bang Bus" AND TAG "Interracial"</Expression></E><E><CollectionName>No</CollectionName><Expression>TAG "a" OR TAG "b"</Expression></E></ExpressionCollections></C>""");
+Is("auto collections", string.Join(" ; ", auto.Select(a => a.Name + "=" + string.Join("&", a.Parts.Select(p => p.Kind + ":" + p.Text)))), "GB=tag:Gangbang ; Bus inter=studio:Bang Bus&tag:Interracial");
+Is("broken file", AutoCollections.Parse("<x").Count, 0);
+
 string Svg(string s) => System.Text.Encoding.Latin1.GetString(SvgFix.WithoutOutsidePictures(System.Text.Encoding.Latin1.GetBytes(s)));
 Is("a picture beside the svg goes", Svg("<svg><image width=\"1\" xlink:href=\"ta_files/A.png\" transform=\"x\">\n</image><path d=\"M0\"/><image href='b.png'/></svg>"), "<svg><path d=\"M0\"/></svg>");
 Is("one inside stays", Svg("<svg><image href=\"data:image/png;base64,AA\"/><image xlink:href=\"x.png\"/></svg>"), "<svg><image href=\"data:image/png;base64,AA\"/></svg>");

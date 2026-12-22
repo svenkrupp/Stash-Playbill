@@ -1,5 +1,9 @@
 # What's new
 
+## 0.5.0.0
+
+Your own collections: put together studios, networks, tags and performers, leave tags out, and see how many videos fit before saving. One studio alone works too, whatever the minimum is. Rules from the Auto Collections plugin that are about Stash can be taken over. Studio logos that point to missing pictures are drawn too.
+
 ## 0.4.0.0
 
 Studio cards with a blurred picture from one of the studio's videos behind the logo, in the logo's color, and a soft glow of the opposite color around every part of the logo. Both can be changed under Pictures. Logos with a picture inside the svg work too.

@@ -27,6 +27,7 @@ const person = (p, base) => ({ disambiguation: '', gender: null, birthdate: null
 function out(s, base) {
   const img = p => p && base + p;
   return { code: '', details: '', director: '', date: null, rating100: null, organized: false, urls: [], stash_ids: [], tags: [], performers: [], studio: null, ...s,
+    tags: (s.tags || []).map(t => ({ id: sid(t.name), ...t })),
     files: [{ path: s.path }], paths: { screenshot: img(`/scene/${s.id}/screenshot?t=1`) },
     studio: s.studio ? { id: sid(s.studio.name), ...s.studio, image_path: img(s.studio.nologo ? '/studio/3/image?t=1&default=true' : s.studio.inner ? '/studio/4/image?t=1' : '/studio/1/image?t=1'), parent_studio: s.studio.parent_studio ? { id: sid(s.studio.parent_studio.name), ...s.studio.parent_studio, image_path: img('/studio/2/image?t=1') } : null } : null,
     performers: (s.performers || []).map(p => ({ disambiguation: '', gender: null, ...p, image_path: img(`/performer/${p.id}/image?t=1${p.nopic ? '&default=true' : ''}`) })) };
@@ -63,6 +64,19 @@ createServer(async (req, res) => {
     if (/sort:"updated_at"/.test(text)) list.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
     const per = /per_page:0/.test(text) ? 0 : /per_page:1[,}]/.test(text) ? 1 : v.f?.per_page ?? 25, page = v.f?.page ?? 1;
     data.findScenes = { count: list.length, scenes: list.slice((page - 1) * per, page * per).map(s => out(s, base)) };
+  }
+  // what the pickers and the own rules ask
+  const studiosOf = s => s.studio ? [sid(s.studio.name), ...(s.studio.parent_studio ? [sid(s.studio.parent_studio.name)] : [])] : [];
+  const has = (c, ids) => !c ? true : c.modifier === 'EXCLUDES' ? !c.value.some(x => ids.includes(x)) : (c.modifier === 'INCLUDES_ALL' ? c.value.every(x => ids.includes(x)) : c.value.some(x => ids.includes(x))) && !(c.excludes || []).some(x => ids.includes(x));
+  if (v.s && data.findScenes && (v.s.studios || v.s.tags || v.s.performers)) {
+    const l = scenes.filter(s => has(v.s.studios, studiosOf(s)) && has(v.s.tags, (s.tags || []).map(t => sid(t.name))) && has(v.s.performers, (s.performers || []).map(p => p.id)));
+    data.findScenes = { count: l.length, scenes: l.slice(0, 5).map(s => out(s, base)) };
+  }
+  if (v.f?.q !== undefined) {
+    const add = (m, id, o) => { const x = m.get(id) || { id, scene_count: 0, ...o }; x.scene_count++; m.set(id, x); }, st = new Map(), tg = new Map(), pf = new Map();
+    for (const s of scenes) { if (s.studio) { const p = s.studio.parent_studio; add(st, sid(s.studio.name), { name: s.studio.name, parent_studio: p ? { name: p.name } : null, child_studios: [] }); if (p) add(st, sid(p.name), { name: p.name, parent_studio: null, child_studios: [{ id: '1' }] }); } (s.tags || []).forEach(t => add(tg, sid(t.name), { name: t.name })); (s.performers || []).forEach(p => add(pf, p.id, { name: p.name, disambiguation: '' })); }
+    const pick = m => [...m.values()].filter(x => x.name.toLowerCase().includes(v.f.q.toLowerCase())).sort((a, b) => b.scene_count - a.scene_count);
+    return json({ data: /findStudios/.test(text) ? { findStudios: { studios: pick(st) } } : /findTags/.test(text) ? { findTags: { tags: pick(tg) } } : { findPerformers: { performers: pick(pf) } } });
   }
   if (/findPerformer\(/.test(text)) { const p = people.find(p => p.id === (text.match(/findPerformer\(id:"?(\d+)/) || [])[1]); data.findPerformer = p ? person(p, base) : null; }
   if (/findPerformers\(/.test(text)) { const f = v.p?.updated_at?.value; const l = people.map(p => person(p, base)).filter(p => (!v.ids || v.ids.includes(p.id)) && (!f || p.updated_at > f)); data.findPerformers = { count: l.length, performers: l }; }

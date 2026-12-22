@@ -30,6 +30,23 @@
 #PlaybillPage .pb-pair .checkboxContainer { margin: 0; }
 #PlaybillPage .pb-pair > label { display: flex; align-items: center; gap: .6em; white-space: nowrap; }
 #PlaybillPage .pb-pair input[type=number] { width: 4.6em; }
+#PlaybillPage .pb-edit { background: rgba(127,127,127,.12); border-radius: .6em; padding: 1em; margin: 0 0 1em; }
+#PlaybillPage .pb-field { margin: 0 0 1.1em; }
+#PlaybillPage .pb-field input { width: 100%; box-sizing: border-box; margin: .4em 0 0; }
+#PlaybillPage .pb-chips { display: flex; flex-wrap: wrap; gap: .4em; }
+#PlaybillPage .pb-chips:not(:empty) { margin: .5em 0 0; }
+#PlaybillPage .pb-chips button, #PlaybillPage .pb-two button { font: inherit; font-size: .92em; color: inherit; border: 0; border-radius: 2em; padding: .35em .8em; background: rgba(127,127,127,.28); cursor: pointer; }
+#PlaybillPage .pb-chips button::after { content: " ×"; opacity: .7; }
+#PlaybillPage .pb-two { display: inline-flex; gap: .3em; }
+#PlaybillPage .pb-two button.on { background: #00a4dc; color: #fff; }
+#PlaybillPage .pb-found { background: rgba(0,0,0,.35); border-radius: .4em; margin: .3em 0 0; max-height: 15em; overflow: auto; }
+#PlaybillPage .pb-found button { display: flex; justify-content: space-between; gap: 1em; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; padding: .55em .8em; cursor: pointer; }
+#PlaybillPage .pb-found button:hover, #PlaybillPage .pb-found button:focus { background: rgba(127,127,127,.3); }
+#PlaybillPage .pb-found > div { padding: .55em .8em; opacity: .7; }
+#PlaybillPage .pb-count { margin: 0 0 1em; }
+#PlaybillPage .pb-item { display: flex; align-items: center; gap: .6em; padding: .6em 0; border-top: 1px solid rgba(127,127,127,.25); }
+#PlaybillPage .pb-item > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#PlaybillPage .pb-item button { margin: 0; flex: none; }
 #PlaybillPage .pb-sub { padding-left: 1.6em; }
 #PlaybillPage details.pb-card h3 { margin: 1.2em 0 .8em; font-size: 1em; }
 #PlaybillPage .checkboxContainer { margin-bottom: .8em; }
@@ -107,6 +124,32 @@
       <label><input id="PerformerMin" type="number" min="1" is="emby-input" placeholder="any" /><span>or more</span></label></div>
     <div class="fieldDescription" style="margin-bottom:1em">Whoever is left out under People gets no collection either.</div>
     <div class="inputContainer"><label class="inputLabel inputLabelUnfocused" for="SkipCollections">Names that never get a collection (one per line)</label><textarea id="SkipCollections" is="emby-textarea" rows="2" class="emby-textarea"></textarea></div>
+
+    <h3>Your own collections</h3>
+    <div id="pb-own"></div>
+    <div class="pb-row" style="margin:0 0 1em"><button id="pb-new" is="emby-button" type="button" class="raised"><span>New collection</span></button><button id="pb-auto" is="emby-button" type="button" class="raised"><span>Take over from Auto Collections</span></button></div>
+    <div id="pb-autolist"></div>
+    <div id="pb-edit" class="pb-edit hide">
+      <div class="pb-field"><b>Name</b><input id="pb-name" type="text" class="emby-input" autocomplete="off" /></div>
+      <div class="pb-field"><div class="pb-row"><b>Studio or network</b></div>
+        <div class="pb-chips" id="pb-c-Studios"></div>
+        <input id="pb-q-Studios" type="text" class="emby-input pb-q" placeholder="Type a studio…" autocomplete="off" />
+        <div class="pb-found hide" id="pb-f-Studios"></div></div>
+      <div class="pb-field"><div class="pb-row"><b>Tags</b><span class="pb-two" id="pb-two-Tags"><button type="button" data-all="">any of these</button><button type="button" data-all="1">all of these</button></span></div>
+        <div class="pb-chips" id="pb-c-Tags"></div>
+        <input id="pb-q-Tags" type="text" class="emby-input pb-q" placeholder="Type a tag…" autocomplete="off" />
+        <div class="pb-found hide" id="pb-f-Tags"></div></div>
+      <div class="pb-field"><div class="pb-row"><b>Performers</b><span class="pb-two" id="pb-two-Performers"><button type="button" data-all="">any of these</button><button type="button" data-all="1">all of these</button></span></div>
+        <div class="pb-chips" id="pb-c-Performers"></div>
+        <input id="pb-q-Performers" type="text" class="emby-input pb-q" placeholder="Type a name…" autocomplete="off" />
+        <div class="pb-found hide" id="pb-f-Performers"></div></div>
+      <div class="pb-field"><div class="pb-row"><b>But not with these tags</b></div>
+        <div class="pb-chips" id="pb-c-NotTags"></div>
+        <input id="pb-q-NotTags" type="text" class="emby-input pb-q" placeholder="Type a tag…" autocomplete="off" />
+        <div class="pb-found hide" id="pb-f-NotTags"></div></div>
+      <div id="pb-count" class="pb-count" role="status"></div>
+      <div class="pb-row"><button id="pb-keep" is="emby-button" type="button" class="raised button-submit"><span>Save collection</span></button><button id="pb-cancel" is="emby-button" type="button" class="raised"><span>Cancel</span></button></div>
+    </div>
   </details>
 
   <details class="pb-card"><summary>Pictures</summary>
@@ -288,6 +331,129 @@
     }, function () { $('pb-state').textContent = 'That didn\'t work. Look in Jellyfin\'s log.'; });
   }
 
+  // ---- your own collections
+  var kinds = { Studios: 'studio', Tags: 'tag', Performers: 'performer', NotTags: 'tag' };
+  var edit = null, named = false, asking = 0, wait = null;
+  function names(l) { return (l || []).map(function (p) { return p.Name; }); }
+  function says(r) {
+    var t = [];
+    if (names(r.Studios).length) t.push(names(r.Studios).join(' or '));
+    if (names(r.Tags).length) t.push(names(r.Tags).join(r.AllTags ? ' + ' : ' or '));
+    if (names(r.Performers).length) t.push(names(r.Performers).join(r.AllPerformers ? ' + ' : ' or '));
+    return t.join(', and ') + (names(r.NotTags).length ? ', not ' + names(r.NotTags).join(' or ') : '');
+  }
+  function button(text, cls, act) { var b = el('button', undefined, 'raised emby-button'); b.type = 'button'; b.append(el('span', text)); if (cls) b.className += ' ' + cls; b.addEventListener('click', act); return b; }
+  function drawOwn() {
+    var rows = (config.OwnCollections || []).map(function (r) {
+      var row = el('div', undefined, 'pb-item'), d = el('div');
+      d.append(el('b', r.Name), el('div', says(r), 'pb-dim'));
+      row.append(d, button('Edit', '', function () { openEdit(r); }), button('Remove', '', function (e) {
+        var b = e.currentTarget;
+        if (!b.dataset.sure) { b.dataset.sure = '1'; b.firstElementChild.textContent = 'Really?'; setTimeout(function () { delete b.dataset.sure; b.firstElementChild.textContent = 'Remove'; }, 4000); return; }
+        config.OwnCollections = config.OwnCollections.filter(function (x) { return x.Id !== r.Id; });
+        keepOwn();
+      }));
+      return row;
+    });
+    if (!rows.length) rows = [el('div', 'None yet. Any mix of studios, tags and performers, or just one of them. The minimum above doesn\'t count here.', 'fieldDescription')];
+    $('pb-own').replaceChildren.apply($('pb-own'), rows);
+  }
+  // saved right away, and Playbill starts making it
+  function keepOwn() { drawOwn(); return save().then(function () { setTimeout(refresh, 600); }); }
+
+  function openEdit(r) {
+    edit = JSON.parse(JSON.stringify(r || { Id: '', Name: '', Studios: [], Tags: [], AllTags: false, Performers: [], AllPerformers: false, NotTags: [] }));
+    named = !!edit.Name;
+    $('pb-name').value = edit.Name;
+    Object.keys(kinds).forEach(function (k) { $('pb-q-' + k).value = ''; $('pb-f-' + k).classList.add('hide'); edit[k] = edit[k] || []; });
+    $('pb-edit').classList.remove('hide');
+    drawEdit();
+    $('pb-edit').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  function drawEdit() {
+    Object.keys(kinds).forEach(function (k) {
+      $('pb-c-' + k).replaceChildren.apply($('pb-c-' + k), edit[k].map(function (p) {
+        var b = el('button', p.Name); b.type = 'button'; b.title = 'Take out';
+        b.addEventListener('click', function () { edit[k] = edit[k].filter(function (x) { return x.Id !== p.Id; }); drawEdit(); });
+        return b;
+      }));
+    });
+    ['Tags', 'Performers'].forEach(function (k) {
+      $('pb-two-' + k).classList.toggle('hide', edit[k].length < 2);
+      $('pb-two-' + k).querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', !!b.dataset.all === !!edit['All' + k]); });
+    });
+    if (!named) $('pb-name').value = names(edit.Studios).concat(names(edit.Tags), names(edit.Performers)).join(' + ');
+    count();
+  }
+  function count() {
+    var n = ++asking, filled = edit.Studios.length + edit.Tags.length + edit.Performers.length;
+    if (!filled) { $('pb-count').textContent = 'Pick at least one studio, tag or performer.'; return; }
+    $('pb-count').textContent = 'Counting…';
+    call('Try', 'POST', edit).then(function (r) {
+      if (n !== asking) return;
+      $('pb-count').textContent = !r.ok ? r.text : num(r.count) + (r.count === 1 ? ' video fits' : ' videos fit') + (r.titles.length ? ': ' + r.titles.join(' · ') + (r.count > r.titles.length ? ' …' : '') : '. Nothing gets made until one does.');
+    }, function () { if (n === asking) $('pb-count').textContent = 'Couldn\'t count, look in Jellyfin\'s log.'; });
+  }
+  Object.keys(kinds).forEach(function (k) {
+    var q = $('pb-q-' + k), f = $('pb-f-' + k), turn = 0;
+    function look() {
+      var n = ++turn;
+      if (!q.value.trim()) { f.classList.add('hide'); return; }
+      call('Names?kind=' + kinds[k] + '&q=' + encodeURIComponent(q.value.trim())).then(function (r) {
+        if (n !== turn) return;
+        var left = (r.names || []).filter(function (x) { return !edit[k].some(function (p) { return p.Id === x.id; }); });
+        f.replaceChildren.apply(f, !r.ok ? [el('div', r.text)] : !left.length ? [el('div', 'Nothing found')] : left.map(function (x) {
+          var b = el('button'); b.type = 'button';
+          b.append(el('span', x.name + (x.note ? ' (' + x.note + ')' : '')), el('span', num(x.videos), 'pb-dim'));
+          b.addEventListener('click', function () { edit[k].push({ Id: x.id, Name: x.name }); q.value = ''; f.classList.add('hide'); drawEdit(); q.focus(); });
+          return b;
+        }));
+        f.classList.remove('hide');
+      });
+    }
+    q.addEventListener('input', function (e) { e.stopPropagation(); clearTimeout(wait); wait = setTimeout(look, 250); });
+    q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); var b = f.querySelector('button'); if (b && !f.classList.contains('hide')) b.click(); } if (e.key === 'Escape') f.classList.add('hide'); });
+  });
+  ['Tags', 'Performers'].forEach(function (k) { $('pb-two-' + k).addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { edit['All' + k] = !!b.dataset.all; drawEdit(); } }); });
+  // typing in the editor is no unsaved setting: it has its own Save
+  $('pb-edit').addEventListener('input', function (e) { e.stopPropagation(); });
+  $('pb-edit').addEventListener('change', function (e) { e.stopPropagation(); });
+  $('pb-name').addEventListener('input', function () { named = !!$('pb-name').value.trim(); });
+  $('pb-name').addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+  $('pb-new').addEventListener('click', function () { openEdit(null); });
+  $('pb-cancel').addEventListener('click', function () { $('pb-edit').classList.add('hide'); });
+  $('pb-keep').addEventListener('click', function () {
+    edit.Name = $('pb-name').value.trim();
+    var all = config.OwnCollections || [];
+    if (!(edit.Studios.length + edit.Tags.length + edit.Performers.length)) { $('pb-count').textContent = 'Pick at least one studio, tag or performer.'; return; }
+    if (!edit.Name) { $('pb-count').textContent = 'Give it a name.'; return; }
+    if (all.some(function (x) { return x.Id !== edit.Id && x.Name.toLowerCase() === edit.Name.toLowerCase(); })) { $('pb-count').textContent = 'You already have one with that name.'; return; }
+    addOwn(edit);
+    $('pb-edit').classList.add('hide');
+  });
+  function addOwn(r) {
+    var all = (config.OwnCollections || []).slice(), at = r.Id ? all.findIndex(function (x) { return x.Id === r.Id; }) : -1;
+    if (at < 0) { r.Id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); all.push(r); } else all[at] = r;
+    config.OwnCollections = all;
+    keepOwn().then(function () { if (!config.MakeCollections) $('pb-state').textContent = '“' + r.Name + '” is saved. It gets made once “Make collections” is on.'; });
+  }
+  $('pb-auto').addEventListener('click', function () {
+    var box = $('pb-autolist'); box.replaceChildren(el('div', 'Looking…', 'fieldDescription'));
+    call('AutoRules').then(function (r) {
+      var have = (config.OwnCollections || []).map(function (x) { return x.Name.toLowerCase(); });
+      var l = (r.rules || []).filter(function (x) { return have.indexOf(x.name.toLowerCase()) < 0; });
+      if (!r.ok || !l.length) { box.replaceChildren(el('div', r.ok ? 'Nothing there that\'s about Stash, or you have them all.' : r.text, 'fieldDescription')); return; }
+      box.replaceChildren.apply(box, l.map(function (x) {
+        var up = function (p) { return (p || []).map(function (y) { return { Id: y.id, Name: y.name }; }); };
+        var rule = { Id: '', Name: x.name, Studios: up(x.studios), Tags: up(x.tags), AllTags: false, Performers: up(x.performers), AllPerformers: false, NotTags: [] };
+        var row = el('div', undefined, 'pb-item'), d = el('div');
+        d.append(el('b', x.name), el('div', says(rule), 'pb-dim'));
+        row.append(d, button('Add', '', function () { addOwn(rule); row.remove(); }));
+        return row;
+      }).concat([el('div', 'Added ones can be taken out of Auto Collections, so only one of the two looks after them.', 'fieldDescription')]));
+    }, function () { box.replaceChildren(el('div', 'That didn\'t work.', 'fieldDescription')); });
+  });
+
   page.addEventListener('pageshow', function () {
     Dashboard.showLoadingMsg();
     libsDrawn = false;
@@ -296,6 +462,8 @@
       checks.forEach(function (k) { $(k).checked = !!c[k]; });
       texts.forEach(function (k) { $(k).value = c[k] === undefined || c[k] === null ? '' : c[k]; });
       mins.forEach(function (k) { $(k).value = c[k] > 1 ? c[k] : ''; });
+      drawOwn();
+      $('pb-edit').classList.add('hide'); $('pb-autolist').replaceChildren();
       if (!c.StashApiKey) $('pb-conn').open = true;
       dirty(false);
       return refresh();

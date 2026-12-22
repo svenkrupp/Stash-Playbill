@@ -202,6 +202,28 @@ const t = await (await fetch(STASH + '/test')).json();
 ok('nothing was written to Stash', t.bad, []);
 const code = await fetch(JF + '/StashPlaybill/Status').then(r => r.status);
 ok('no login, no answer', code, 401);
+// own collections
+const find = async (kind, q) => (await jf('GET', `/StashPlaybill/Names?kind=${kind}&q=${encodeURIComponent(q)}`)).names;
+const [siteTwo] = await find('studio', 'site two'), [bigNet] = await find('studio', 'big net'), [late] = await find('tag', 'late'), [ann] = await find('performer', 'anna');
+ok('pickers find them', [siteTwo?.name, bigNet?.note, late?.name, ann?.name], ['Site Two', 'network', 'Late', 'Anna Ax']);
+const pick = x => ({ Id: x.id, Name: x.name });
+const mix = { Id: 'r1', Name: 'Late Anna', Studios: [], Tags: [pick(late)], AllTags: false, Performers: [pick(ann)], AllPerformers: false, NotTags: [] };
+const one = { Id: 'r2', Name: 'Just the network', Studios: [pick(bigNet)], Tags: [], AllTags: false, Performers: [], AllPerformers: false, NotTags: [] };
+ok('counting before saving', await jf('POST', '/StashPlaybill/Try', mix), { ok: true, count: 1, titles: ['Second Scene'] });
+const conf2 = await jf('GET', `/Plugins/${ID}/Configuration`);
+await jf('POST', `/Plugins/${ID}/Configuration`, { ...conf2, NetworkMin: 50, OwnCollections: [mix, one] });
+await until('they get made', async () => { const x = await sets(); return x['Late Anna'] && x['Just the network']; }, 60);
+await sleep(1000); await idle(); b = await sets();
+ok('with what fits', [await inside(b['Late Anna']), await inside(b['Just the network'])], [['second'], ['fourth']]);
+await until('one studio alone gets its logo, a mix none', async () => { const x = await sets(); return !!x['Just the network'].ImageTags.Logo && !x['Late Anna'].ImageTags.Logo && x['Late Anna'].BackdropImageTags.length === 1; }, 60);
+const kept = (await jf('GET', `/Plugins/${ID}/Configuration`)).OwnCollections;
+ok('rules are kept', kept.map(r => [r.Name, r.Tags.map(t => t.Name), r.Performers.map(t => t.Name), r.Studios.map(t => t.Name)]), [['Late Anna', ['Late'], ['Anna Ax'], []], ['Just the network', [], [], ['Big Network']]]);
+await jf('POST', `/Plugins/${ID}/Configuration`, { ...conf2, NetworkMin: 50, OwnCollections: [{ ...mix, Name: 'Anna, late' }] });
+await until('a rule with another name renames its collection', async () => { const x = await sets(); return x['Anna, late']?.Id === b['Late Anna'].Id && !x['Late Anna']; }, 60);
+ok('one whose rule is gone stays', !!(await sets())['Just the network'], true);
+const ar = await jf('GET', '/StashPlaybill/AutoRules');
+ok('rules from Auto Collections', ar.rules.map(r => [r.name, r.tags.map(t => t.name), r.studios.map(t => t.name)]), [['Late ones', ['Late'], []], ['Two outside', ['Outdoor'], ['Site Two']]]);
+
 // the older plugin goes
 execFileSync('docker', ['exec', 'jf', 'sh', '-c', 'rm -rf "/config/plugins/Stash (Extended)_1.3.0.0"']);
 execFileSync('docker', ['restart', 'jf']);

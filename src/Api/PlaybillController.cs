@@ -1,10 +1,13 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using MediaBrowser.Common.Api;
+using MediaBrowser.Common.Configuration;
 using MediaBrowser.Common.Plugins;
 using MediaBrowser.Controller.Library;
 using Microsoft.AspNetCore.Authorization;
@@ -20,7 +23,7 @@ namespace StashPlaybill.Api;
 [ApiController]
 [Route("StashPlaybill")]
 [Authorize(Policy = Policies.RequiresElevation)]
-public sealed class PlaybillController(SyncEngine engine, Pictures pictures, SyncState state, ILibraryManager library, IPluginManager plugins, IHttpClientFactory http, ILogger<PlaybillController> logger) : ControllerBase
+public sealed class PlaybillController(SyncEngine engine, Pictures pictures, SyncState state, ILibraryManager library, IPluginManager plugins, IApplicationPaths paths, IHttpClientFactory http, ILogger<PlaybillController> logger) : ControllerBase
 {
     // the same spelling whatever Jellyfin's own setting is
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -53,6 +56,72 @@ public sealed class PlaybillController(SyncEngine engine, Pictures pictures, Syn
             return Answer(new { ok = true, text = $"Connected to Stash {version}, {scenes} scenes." });
         }
         catch (StashException e)
+        {
+            return Answer(new { ok = false, text = e.Message });
+        }
+    }
+
+    /// <summary>For the pickers: studios, tags or performers by a part of their name.</summary>
+    [HttpGet("Names")]
+    public async Task<ActionResult> Names([FromQuery] string kind, [FromQuery] string q, CancellationToken ct)
+    {
+        try
+        {
+            return Answer(new { ok = true, names = await SyncEngine.Client(http, Plugin.Instance.Configuration).FindAsync(kind, q ?? string.Empty, 12, ct).ConfigureAwait(false) });
+        }
+        catch (StashException e)
+        {
+            return Answer(new { ok = false, text = e.Message });
+        }
+    }
+
+    /// <summary>How many videos an own rule finds, before it's saved.</summary>
+    [HttpPost("Try")]
+    public async Task<ActionResult> Try([FromBody] OwnCollection rule, CancellationToken ct)
+    {
+        try
+        {
+            var (count, titles) = await SyncEngine.Client(http, Plugin.Instance.Configuration).TryAsync(rule.Rule(), ct).ConfigureAwait(false);
+            return Answer(new { ok = true, count, titles });
+        }
+        catch (StashException e)
+        {
+            return Answer(new { ok = false, text = e.Message });
+        }
+    }
+
+    /// <summary>Rules of the Auto Collections plugin that are about things in Stash. Only read, that plugin isn't changed.</summary>
+    [HttpGet("AutoRules")]
+    public async Task<ActionResult> AutoRules(CancellationToken ct)
+    {
+        var file = Path.Combine(paths.PluginConfigurationsPath, "Jellyfin.Plugin.AutoCollections.xml");
+        var found = new List<OwnCollection>();
+        try
+        {
+            var stash = SyncEngine.Client(http, Plugin.Instance.Configuration);
+            foreach (var rule in System.IO.File.Exists(file) ? AutoCollections.Parse(await System.IO.File.ReadAllTextAsync(file, ct).ConfigureAwait(false)) : [])
+            {
+                var picks = new List<(string Kind, List<Pick> Picks)>();
+                foreach (var part in rule.Parts)
+                {
+                    // the name itself, or else every name it's a part of: that's how the other plugin looks
+                    var names = await stash.FindAsync(part.Kind, part.Text, 25, ct).ConfigureAwait(false);
+                    var same = names.Where(n => string.Equals(n.Name, part.Text, StringComparison.OrdinalIgnoreCase)).ToList();
+                    var use = same.Count > 0 ? same : names.Where(n => n.Name.Contains(part.Text, StringComparison.OrdinalIgnoreCase)).ToList();
+                    picks.Add((part.Kind, use.Select(n => new Pick { Id = n.Id, Name = n.Name }).ToList()));
+                }
+
+                // two studios or so in one AND can't be said here, and a normal movie's rule has nothing in Stash
+                if (picks.Count > 0 && picks.All(p => p.Picks.Count > 0) && picks.Select(p => p.Kind).Distinct().Count() == picks.Count)
+                {
+                    Pick[] Of(string kind) => picks.Where(p => p.Kind == kind).SelectMany(p => p.Picks).ToArray();
+                    found.Add(new OwnCollection { Name = rule.Name, Studios = Of("studio"), Tags = Of("tag"), Performers = Of("performer") });
+                }
+            }
+
+            return Answer(new { ok = true, rules = found });
+        }
+        catch (Exception e) when (e is StashException or IOException or UnauthorizedAccessException)
         {
             return Answer(new { ok = false, text = e.Message });
         }

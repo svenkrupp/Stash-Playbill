@@ -11,6 +11,8 @@ namespace StashPlaybill.Core;
 
 public sealed class StashException(string message, Exception? inner = null) : Exception(message, inner);
 
+public sealed record StashName(string Id, string Name, string Note, int Videos);
+
 public sealed record StashImage(byte[] Bytes, string Mime);
 
 /// <summary>Reads from Stash. Nothing in here ever writes to it.</summary>
@@ -71,6 +73,57 @@ public sealed class StashClient(HttpClient http, string url, string apiKey)
                 return [.. all.Values];
             }
         }
+    }
+
+    /// <summary>Studios, tags or performers whose name (or alias) has this in it, the ones with the most videos first.</summary>
+    public async Task<List<StashName>> FindAsync(string kind, string text, int count, CancellationToken ct)
+    {
+        var (query, list) = kind switch
+        {
+            "studio" => ("query($f:FindFilterType){findStudios(filter:$f){studios{id name scene_count(depth:1) parent_studio{name} child_studios{id}}}}", "studios"),
+            "tag" => ("query($f:FindFilterType){findTags(filter:$f){tags{id name scene_count}}}", "tags"),
+            _ => ("query($f:FindFilterType){findPerformers(filter:$f){performers{id name scene_count disambiguation}}}", "performers"),
+        };
+        var data = await QueryAsync(query, new { f = new { q = text, per_page = count, sort = "scenes_count", direction = "DESC" } }, ct).ConfigureAwait(false);
+        return data.EnumerateObject().First().Value.GetProperty(list).EnumerateArray().Select(e => new StashName(
+            StashScene.Str(e, "id"),
+            StashScene.Str(e, "name"),
+            kind == "studio" ? (StashScene.Items(e, "child_studios").Any() ? "network" : e.GetProperty("parent_studio") is { ValueKind: JsonValueKind.Object } p ? StashScene.Str(p, "name") : string.Empty) : StashScene.Str(e, "disambiguation"),
+            e.GetProperty("scene_count").GetInt32())).ToList();
+    }
+
+    /// <summary>How many videos fit an own rule, with a few of their titles. Stash's own search, with the same meaning as <see cref="OwnRule.Fits"/>.</summary>
+    public async Task<(int Count, List<string> Titles)> TryAsync(OwnRule r, CancellationToken ct)
+    {
+        object? Tagged()
+        {
+            if (r.Tags.Count > 0)
+            {
+                return new { value = r.Tags, modifier = r.AllTags ? "INCLUDES_ALL" : "INCLUDES", depth = 0, excludes = r.NotTags };
+            }
+
+            return r.NotTags.Count > 0 ? new { value = r.NotTags, modifier = "EXCLUDES", depth = 0 } : null;
+        }
+
+        var filter = new Dictionary<string, object?>();
+        if (r.Studios.Count > 0)
+        {
+            filter["studios"] = new { value = r.Studios, modifier = "INCLUDES", depth = 1 };
+        }
+
+        if (Tagged() is { } tags)
+        {
+            filter["tags"] = tags;
+        }
+
+        if (r.Performers.Count > 0)
+        {
+            filter["performers"] = new { value = r.Performers, modifier = r.AllPerformers ? "INCLUDES_ALL" : "INCLUDES" };
+        }
+
+        var data = await QueryAsync("query($s:SceneFilterType){findScenes(filter:{per_page:5,sort:\"date\",direction:DESC},scene_filter:$s){count scenes{title}}}", new { s = filter }, ct).ConfigureAwait(false);
+        var found = data.GetProperty("findScenes");
+        return (found.GetProperty("count").GetInt32(), found.GetProperty("scenes").EnumerateArray().Select(s => StashScene.Str(s, "title")).Where(t => t.Length > 0).ToList());
     }
 
     /// <summary>The camera icon Stash shows for a studio without a logo. Older plugins saved it as if it were one.</summary>

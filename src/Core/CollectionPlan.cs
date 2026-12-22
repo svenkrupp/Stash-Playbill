@@ -28,10 +28,26 @@ public sealed record CollectionRules
     public IReadOnlySet<string> Skip { get; init; } = new HashSet<string>();
 }
 
-public sealed record WantedCollection(string Name, string Kind, IReadOnlyList<Guid> Titles);
+public sealed record WantedCollection(string Name, string Kind, IReadOnlyList<Guid> Titles)
+{
+    /// <summary>Gets what it's remembered by: the name, or "rule:id" for an own rule, which can be renamed.</summary>
+    public string Key { get; init; } = Name.Trim();
+}
 
 public static class CollectionPlan
 {
+    public const string OwnKind = "own rule";
+
+    /// <summary>The own rules, then the automatic ones. An own rule with the same name goes first and stays exactly what it says.</summary>
+    public static IReadOnlyList<WantedCollection> All(IEnumerable<(Guid Id, StashScene Scene)> titles, IReadOnlyList<OwnRule> own, IReadOnlyList<WantedCollection> automatic)
+    {
+        var rules = own.Where(r => r.IsComplete).DistinctBy(r => r.Name.Trim(), StringComparer.OrdinalIgnoreCase).ToList();
+        var list = titles.ToList();
+        var mine = rules.Select(r => new WantedCollection(r.Name.Trim(), OwnKind, list.Where(t => r.Fits(t.Scene)).Select(t => t.Id).ToList()) { Key = r.Key }).ToList();
+        var names = mine.Select(m => m.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return [.. mine.Where(m => m.Titles.Count > 0), .. automatic.Where(a => !names.Contains(a.Name))];
+    }
+
     /// <summary>
     /// One collection per name. A name can be a network and a studio at once (or a performer with a site of her own):
     /// those share one collection with the titles of both.

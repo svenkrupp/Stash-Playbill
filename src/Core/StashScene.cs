@@ -91,7 +91,7 @@ public sealed record StashPerson
 public sealed record StashScene
 {
     public const string Fields = "id title code details director date rating100 organized updated_at files{path} paths{screenshot} urls stash_ids{endpoint stash_id} "
-        + "studio{id name image_path parent_studio{id name image_path}} tags{name} performers{id name disambiguation gender image_path}";
+        + "studio{id name image_path parent_studio{id name image_path}} tags{id name} performers{id name disambiguation gender image_path}";
 
     public string Id { get; init; } = string.Empty;
 
@@ -120,6 +120,8 @@ public sealed record StashScene
     public IReadOnlyList<string> Paths { get; init; } = [];
 
     public IReadOnlyList<string> Tags { get; init; } = [];
+
+    public IReadOnlyList<string> TagIds { get; init; } = [];
 
     public IReadOnlyList<StashPerformer> Performers { get; init; } = [];
 
@@ -152,6 +154,7 @@ public sealed record StashScene
             Links = StashLinks.Parse(e),
             Paths = List(e, "files", f => Str(f, "path")),
             Tags = List(e, "tags", t => Str(t, "name")),
+            TagIds = List(e, "tags", t => Str(t, "id")),
             Performers = Items(e, "performers")
                 .Select(x => new StashPerformer(Str(x, "id"), Str(x, "name"), Str(x, "disambiguation"), Str(x, "gender").ToUpperInvariant(), Str(x, "image_path")))
                 .Where(x => x.Name.Length > 0).ToList(),

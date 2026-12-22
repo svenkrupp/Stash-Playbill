@@ -17,6 +17,13 @@ with sync_playwright() as p:
         for d in g.locator('#PlaybillPage details > summary').all():
             if d.is_visible() and not d.evaluate('e => e.parentNode.open'): d.click()
         g.wait_for_timeout(800)
+        g.locator('#pb-new').evaluate('e => e.click()')
+        g.fill('#pb-q-Studios', 'site'); g.wait_for_timeout(1500); g.locator('#pb-f-Studios button').first.evaluate('e => e.click()')
+        g.fill('#pb-q-Tags', 'a'); g.wait_for_timeout(1500); g.locator('#pb-f-Tags button').first.evaluate('e => e.click()'); g.wait_for_timeout(300)
+        g.fill('#pb-q-Tags', 'o'); g.wait_for_timeout(1500); g.locator('#pb-f-Tags button').first.evaluate('e => e.click()'); g.wait_for_timeout(1200)
+        g.fill('#pb-q-Performers', 'a'); g.wait_for_timeout(1500)
+        g.locator('#pb-auto').evaluate('e => e.click()'); g.wait_for_timeout(1500)
+        print(name, 'name:', g.input_value('#pb-name'), '| count:', g.inner_text('#pb-count'), '| unsaved bar:', g.locator('#pb-save').is_visible())
         # the page scrolls as a whole: make the window as tall as it is
         g.set_viewport_size({'width': w, 'height': min(6000, g.evaluate('document.documentElement.scrollHeight') + 50)}); g.wait_for_timeout(500)
         g.screenshot(path=f'{out}/{name}-2.png')

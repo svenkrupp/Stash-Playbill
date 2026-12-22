@@ -116,7 +116,7 @@ public sealed class SyncEngine(ILibraryManager library, IProviderManager provide
                 // the preview shows it all, also what isn't switched on yet
                 var c = Config;
                 var (pairs, _, _) = await FullAsync(report, true, new Step(p => step.Report(p * 0.6)), ct).ConfigureAwait(false);
-                await collections.RunAsync(pairs, c.Collections(), c.Rules(), report, true, ct).ConfigureAwait(false);
+                await collections.RunAsync(pairs, c.Collections(), c.OwnRules(), c.Rules(), report, true, ct).ConfigureAwait(false);
                 await pictures.RunAsync(pairs, c, c.Rules(), Client(http, c), report, true, new Step(p => step.Report(0.7 + (p * 0.3))), ct).ConfigureAwait(false);
             }
             else if (kind is RunKind.Collections or RunKind.Pictures)
@@ -126,7 +126,7 @@ public sealed class SyncEngine(ILibraryManager library, IProviderManager provide
                 if (kind == RunKind.Collections)
                 {
                     state.Data.CollectionsDue = false;
-                    await collections.RunAsync(pairs, c.Collections(), c.Rules(), report, false, ct).ConfigureAwait(false);
+                    await collections.RunAsync(pairs, c.Collections(), c.OwnRules(), c.Rules(), report, false, ct).ConfigureAwait(false);
                 }
                 else
                 {

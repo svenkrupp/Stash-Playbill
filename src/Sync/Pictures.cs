@@ -134,6 +134,14 @@ public sealed class Pictures(ILibraryManager library, IProviderManager providers
             {
                 ct.ThrowIfCancellationRequested();
                 var name = state.Data.Made.GetValueOrDefault(set.Id) ?? set.Name.Trim();
+                if (name.StartsWith("rule:", StringComparison.Ordinal))
+                {
+                    // an own rule about one studio gets that studio's logo, a mix has none of its own
+                    var only = c.OwnRules().FirstOrDefault(r => r.Key == name)?.OnlyStudio;
+                    var studio = only is null ? null : pairs.Select(p => p.Scene.Studio).FirstOrDefault(s => s is not null && (s.Id == only || s.ParentId == only));
+                    name = studio is null ? set.Name.Trim() : studio.Id == only ? studio.Name : studio.ParentName;
+                }
+
                 if (logos.TryGetValue(name, out var url) && await EmptyAsync(set).ConfigureAwait(false) && url.Length > 0)
                 {
                     await TryAsync(name, "collection logos", report, preview, async () =>

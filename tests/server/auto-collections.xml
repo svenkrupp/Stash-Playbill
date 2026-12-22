@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PluginConfiguration>
+  <TitleMatchPairs>
+    <TitleMatchPair><TitleMatch>late</TitleMatch><CollectionName>Late ones</CollectionName><MatchType>Tag</MatchType><ExactMatch>false</ExactMatch></TitleMatchPair>
+    <TitleMatchPair><TitleMatch>Spider-Verse</TitleMatch><CollectionName>Spider-Verse</CollectionName><MatchType>Title</MatchType></TitleMatchPair>
+    <TitleMatchPair><TitleMatch>mcu</TitleMatch><CollectionName>Not in Stash</CollectionName><MatchType>Tag</MatchType></TitleMatchPair>
+  </TitleMatchPairs>
+  <ExpressionCollections>
+    <ExpressionCollection><CollectionName>Two outside</CollectionName><Expression>STUDIO "Site Two" AND TAG "Outdoor"</Expression></ExpressionCollection>
+  </ExpressionCollections>
+</PluginConfiguration>
