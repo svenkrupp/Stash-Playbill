@@ -88,8 +88,8 @@ public sealed class Saved
 
     public HashSet<Guid> Pending { get; set; } = [];
 
-    /// <summary>Gets or sets the collections Playbill made itself: only from those it takes titles out again.</summary>
-    public HashSet<Guid> Made { get; set; } = [];
+    /// <summary>Gets or sets the collections Playbill made itself: only from those it takes titles out again. With the name they were made for, so they can be renamed.</summary>
+    public Dictionary<Guid, string> Made { get; set; } = [];
 
     /// <summary>Gets or sets a value indicating whether titles changed since the collections were last looked at.</summary>
     public bool CollectionsDue { get; set; }

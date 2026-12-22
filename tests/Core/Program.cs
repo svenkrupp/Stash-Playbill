@@ -105,6 +105,7 @@ CollectionTitle[] shelf =
 string Plan(CollectionRules r) => J(CollectionPlan.Make(shelf, r).Select(c => $"{c.Name}({c.Kind}):{c.Titles.Count}"));
 Is("studios from two", Plan(new() { Studios = true, StudioMin = 2 }), "One(studio):2");
 Is("studios, any", Plan(new() { Studios = true }), "One(studio):2|Net(studio):1|Solo(studio):1|Two(studio):1");
+Is("one of ours stays below the minimum", Plan(new() { Studios = true, StudioMin = 2, Keep = RuleSet.Names("two") }), "One(studio):2|Two(studio):1");
 Is("networks count their own titles too", Plan(new() { Networks = true, NetworkMin = 4 }), "Net(network):4");
 Is("a network is no studio as well", Plan(new() { Networks = true, Studios = true, StudioMin = 2 }), "Net(network):4|One(studio):2");
 Is("performers once per title", Plan(new() { Performers = true, PerformerMin = 3 }), "Anna A(performer):3");

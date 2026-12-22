@@ -22,6 +22,9 @@ public sealed record CollectionRules
 
     public int PerformerMin { get; init; }
 
+    /// <summary>Gets names that have a collection of ours already: those are kept right, also below the minimum.</summary>
+    public IReadOnlySet<string> Keep { get; init; } = new HashSet<string>();
+
     public IReadOnlySet<string> Skip { get; init; } = new HashSet<string>();
 }
 
@@ -45,7 +48,7 @@ public static class CollectionPlan
 
             foreach (var g in titles.SelectMany(t => names(t).Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Select(n => (Name: n, t.Id)))
                 .GroupBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
-                .Where(g => g.Count() >= Math.Max(1, min) && !rules.Skip.Contains(g.Key)))
+                .Where(g => (g.Count() >= Math.Max(1, min) || rules.Keep.Contains(g.Key)) && !rules.Skip.Contains(g.Key)))
             {
                 if (!all.TryGetValue(g.Key, out var c))
                 {

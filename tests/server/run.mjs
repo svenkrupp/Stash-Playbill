@@ -139,12 +139,14 @@ const st = Object.fromEntries((await jf('GET', `/Studios?userId=${user}`)).Items
 ok('studio cards, from a png and an svg', [await pic(st['Site One'].Id, 'Thumb'), await pic(st['Big Network'].Id, 'Thumb')], [true, true]);
 ok('performer backdrop', (await full(first.People.find(p => p.Name === 'Anna Ax'))).BackdropImageTags.length, 1);
 ok('nothing failed', [s.collections.failed, s.pictures.failed], [0, 0]);
+await jf('POST', `/Items/${b['Big Network'].Id}`, { ...(await full(b['Big Network'])), Name: 'My Network' });
 // a title that changes studio leaves the one made here, not the one that was there
 await stash({ id: '7', studio: { name: 'Site Two' } });
 await until('the studio follows', async () => studios(await get('first')).join() === 'Site Two');
 await jf('POST', '/StashPlaybill/Run'); await sleep(2000); await idle(); await sleep(2000); await idle(); await sleep(2000); await idle();
 b = await sets();
-ok('taken out of our own collection', await inside(b['Big Network']), ['fourth']);
+ok('taken out of our own collection', await inside(b['My Network']), ['fourth']);
+ok('a renamed one is not made again', Object.keys(b).sort(), ['Anna Ax', 'My Network', 'Site One']);
 ok('left in the older one', (await inside(b['Site One'])).includes('first'), true);
 
 // nothing left to do, nothing touched that isn't ours
