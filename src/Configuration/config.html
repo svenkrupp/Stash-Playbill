@@ -161,9 +161,9 @@
     if (fields.length) card.append(el('div', fields.map(function (f) { return f + ' ' + num(r.fields[f]); }).join(' · '), 'fieldDescription'));
     if (r.examples.length) card.append(fold((preview ? 'What would change' : 'What changed') + (r.changed > r.examples.length ? ' (first ' + r.examples.length + ')' : ''), r.examples, example));
     var left = Object.keys(r.leftOut);
-    if (left.length) card.append(fold('Left out: ' + num(left.length) + ' names', left, function (n) { return line(n + ' · ' + num(r.leftOut[n])); }));
+    if (left.length) card.append(fold('Left out: ' + num(left.length) + (left.length === 1 ? ' name' : ' names'), left, function (n) { return line(n + ' · ' + num(r.leftOut[n])); }));
     var none = Object.keys(r.noGender);
-    if (none.length) card.append(fold('Stash has no gender for ' + num(none.length) + ' performers (shown)', none, function (n) { return line(n + ' · ' + num(r.noGender[n])); }));
+    if (none.length) card.append(fold('Stash has no gender for ' + num(none.length) + (none.length === 1 ? ' performer (shown)' : ' performers (shown)'), none, function (n) { return line(n + ' · ' + num(r.noGender[n])); }));
     if (r.waiting.length) card.append(fold('Waiting for Stash: ' + num(r.notInStash + r.notReady), r.waiting, function (w) { return line(w.file.split('/').pop() + ' · ' + w.why); }));
     return card;
   }
