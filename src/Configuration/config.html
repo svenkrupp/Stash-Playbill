@@ -97,13 +97,13 @@
 
   <details class="pb-card"><summary>Collections</summary>
     <div class="checkboxContainer checkboxContainer-withDescription"><label class="emby-checkbox-label"><input id="MakeCollections" type="checkbox" is="emby-checkbox" /><span>Make collections and keep them up to date</span></label>
-      <div class="fieldDescription checkboxFieldDescription">Preview shows the list first. A collection that already has the name is used, not doubled, and nothing is taken out of it. Collections never get deleted.</div></div>
+      <div class="fieldDescription checkboxFieldDescription">Preview shows the list first. A collection that already has the name is used, not doubled, and nothing is taken out of it. Collections never get deleted. The number is how many videos it needs, empty = any.</div></div>
     <div class="pb-pair"><div class="checkboxContainer"><label class="emby-checkbox-label"><input id="StudioCollections" type="checkbox" is="emby-checkbox" /><span>From studios</span></label></div>
-      <label><input id="StudioMin" type="number" min="1" is="emby-input" placeholder="any" /><span>videos or more</span></label></div>
+      <label><input id="StudioMin" type="number" min="1" is="emby-input" placeholder="any" /><span>or more</span></label></div>
     <div class="pb-pair"><div class="checkboxContainer"><label class="emby-checkbox-label"><input id="NetworkCollections" type="checkbox" is="emby-checkbox" /><span>From networks</span></label></div>
-      <label><input id="NetworkMin" type="number" min="1" is="emby-input" placeholder="any" /><span>videos or more</span></label></div>
+      <label><input id="NetworkMin" type="number" min="1" is="emby-input" placeholder="any" /><span>or more</span></label></div>
     <div class="pb-pair"><div class="checkboxContainer"><label class="emby-checkbox-label"><input id="PerformerCollections" type="checkbox" is="emby-checkbox" /><span>From performers</span></label></div>
-      <label><input id="PerformerMin" type="number" min="1" is="emby-input" placeholder="any" /><span>videos or more</span></label></div>
+      <label><input id="PerformerMin" type="number" min="1" is="emby-input" placeholder="any" /><span>or more</span></label></div>
     <div class="fieldDescription" style="margin-bottom:1em">Whoever is left out under People gets no collection either.</div>
     <div class="inputContainer"><label class="inputLabel inputLabelUnfocused" for="SkipCollections">Names that never get a collection (one per line)</label><textarea id="SkipCollections" is="emby-textarea" rows="2" class="emby-textarea"></textarea></div>
   </details>
@@ -210,7 +210,7 @@
       var t = c.name + ' · ' + c.kind + ' · ' + num(c.titles) + (c.titles === 1 ? ' video' : ' videos');
       if (!c.new && c.added) t += ', ' + num(c.added) + ' added';
       if (c.removed) t += ', ' + num(c.removed) + ' taken out';
-      if (c.others) t += ', plus ' + num(c.others) + ' of your own';
+      if (c.others) t += ', plus ' + num(c.others) + ' others';
       return line(t);
     };
     if (made.length) card.append(fold((preview ? 'Collections to make: ' : 'Collections made: ') + num(made.length), made, draw));
@@ -240,7 +240,7 @@
     $('pb-state').textContent = busy ? (s.busy === 'preview' ? 'Comparing, nothing is changed…' : 'Working…') : config && config.Enabled && last ? 'Last look: ' + when(last.finished) + (last.error ? ' (' + last.error + ')' : '') : config && !config.Enabled ? 'Off. Try Preview first, it changes nothing.' : '';
     if (!libsDrawn && config) {
       libsDrawn = true;
-      $('pb-libs').replaceChildren.apply($('pb-libs'), s.libraries.map(function (l) {
+      $('pb-libs').replaceChildren.apply($('pb-libs'), s.libraries.filter(function (l) { return l.type !== 'boxsets'; }).map(function (l) {
         var box = el('div', undefined, 'checkboxContainer');
         box.innerHTML = '<label class="emby-checkbox-label"><input type="checkbox" is="emby-checkbox" class="pb-lib" /><span></span></label>';
         box.querySelector('span').textContent = l.name;

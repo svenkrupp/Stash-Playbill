@@ -1,6 +1,6 @@
 // The whole thing on a real Jellyfin: both plugins, a fake Stash, and the situations Playbill is made for.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 
 const JF = process.env.JF || 'http://127.0.0.1:8096', STASH = 'http://127.0.0.1:9999', MEDIA = process.env.MEDIA;
 const ID = '6f0b1f3e-6c0a-4a53-9b0e-3f6f5b2f7c41';
@@ -134,7 +134,7 @@ ok('the network has its titles', await inside(b['Big Network']), ['first', 'four
 ok('no man has a collection', !b['Bob Bee'], true);
 await sleep(4000); b = await sets();
 ok('all have a poster or backdrop', Object.values(b).map(x => x.BackdropImageTags.length), [1, 1, 1]);
-const pic = async (id, type) => { const r = await fetch(`${JF}/Items/${id}/Images/${type}`); return r.ok ? (await r.arrayBuffer()).byteLength > 500 : false; };
+const pic = async (id, type) => { const r = await fetch(`${JF}/Items/${id}/Images/${type}`); if (!r.ok) return false; const d = Buffer.from(await r.arrayBuffer()); mkdirSync('shots', { recursive: true }); writeFileSync(`shots/card-${id.slice(0, 6)}.jpg`, d); return d.length > 500; };
 const st = Object.fromEntries((await jf('GET', `/Studios?userId=${user}`)).Items.map(x => [x.Name, x]));
 ok('studio cards, from a png and an svg', [await pic(st['Site One'].Id, 'Thumb'), await pic(st['Big Network'].Id, 'Thumb')], [true, true]);
 ok('performer backdrop', (await full(first.People.find(p => p.Name === 'Anna Ax'))).BackdropImageTags.length, 1);

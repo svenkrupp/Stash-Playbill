@@ -34,7 +34,7 @@ public sealed class PlaybillController(SyncEngine engine, SyncState state, ILibr
         pending = engine.PendingCount,
         folder = state.Folder,
         olderPlugin = plugins.Plugins.Any(p => p.Name.StartsWith("Stash", StringComparison.Ordinal) && p.Name != Plugin.PluginName && p.Instance is not null),
-        libraries = library.GetVirtualFolders().Select(v => new { id = v.ItemId, name = v.Name }),
+        libraries = library.GetVirtualFolders().Select(v => new { id = v.ItemId, name = v.Name, type = v.CollectionType?.ToString() ?? string.Empty }),
         full = state.Data.LastFull,
         quick = state.Data.LastQuick,
         change = state.Data.LastChange,
