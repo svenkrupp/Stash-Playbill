@@ -27,7 +27,7 @@ public enum RunKind
 }
 
 /// <summary>Compares Jellyfin with Stash and writes the difference.</summary>
-public sealed class SyncEngine(ILibraryManager library, IProviderManager providers, IHttpClientFactory http, SyncState state, LinkBook book, People people, Collections collections, Pictures pictures, ILogger<SyncEngine> logger)
+public sealed class SyncEngine(ILibraryManager library, IProviderManager providers, IHttpClientFactory http, SyncState state, LinkBook book, People people, Collections collections, Pictures pictures, CollectionPictures sets, ILogger<SyncEngine> logger)
 {
     /// <summary>Where Playbill keeps the scene id on a title.</summary>
     public const string IdKey = "StashPlaybill";
@@ -88,12 +88,13 @@ public sealed class SyncEngine(ILibraryManager library, IProviderManager provide
         }
     }
 
-    public async Task<Report> RunAsync(RunKind kind, IProgress<double>? progress, CancellationToken ct)
+    public async Task<Report> RunAsync(RunKind kind, IProgress<double>? progress, CancellationToken ct, bool change = false)
     {
         await _one.WaitAsync(ct).ConfigureAwait(false);
         var report = new Report { Kind = kind.ToString().ToLowerInvariant() };
         Busy = report.Kind;
         Progress = 0;
+        sets.ChangeNow = change;
         try
         {
             var step = new Step(p =>
@@ -189,7 +190,12 @@ public sealed class SyncEngine(ILibraryManager library, IProviderManager provide
                 state.Data.LastCollections = report;
                 break;
             case RunKind.Pictures:
-                state.Data.LastPictures = report;
+                // saving settings and a button right after make two runs: the one that did nothing doesn't hide the other
+                if (report.Filled.Count + report.Failed + report.Error.Length > 0 || state.Data.LastPictures is not { Failed: 0, Error: "" } last || DateTime.UtcNow - last.Started > TimeSpan.FromMinutes(5))
+                {
+                    state.Data.LastPictures = report;
+                }
+
                 break;
             default:
                 state.Data.LastQuick = report;

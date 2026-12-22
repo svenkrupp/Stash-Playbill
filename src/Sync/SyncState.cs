@@ -101,6 +101,9 @@ public sealed class Saved
     /// <summary>Gets or sets the studio cards drawn here, with the logo they were made from. A new logo in Stash = a new card.</summary>
     public Dictionary<string, string> Cards { get; set; } = [];
 
+    /// <summary>Gets or sets the pictures Playbill put on collections. Those can be changed for others, anyone else's stay.</summary>
+    public Dictionary<Guid, SetPictures> Shown { get; set; } = [];
+
     /// <summary>Gets or sets a value indicating whether titles changed since the collections were last looked at.</summary>
     public bool CollectionsDue { get; set; }
 

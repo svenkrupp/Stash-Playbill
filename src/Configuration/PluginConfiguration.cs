@@ -138,6 +138,28 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets a value indicating whether normal movies' collections and actors are filled too.</summary>
     public bool PicEverything { get; set; } = true;
 
+    /// <summary>Gets or sets a value indicating whether collections get more backdrops and other pictures every so many days.</summary>
+    public bool RotatePictures { get; set; }
+
+    public bool RotatePoster { get; set; } = true;
+
+    public int StudioBackdrops { get; set; } = 3;
+
+    /// <summary>Gets or sets after how many days a studio's collection gets other pictures. 0 = never.</summary>
+    public int StudioDays { get; set; } = 7;
+
+    public int NetworkBackdrops { get; set; } = 3;
+
+    public int NetworkDays { get; set; } = 7;
+
+    public int PerformerBackdrops { get; set; } = 3;
+
+    public int PerformerDays { get; set; } = 7;
+
+    public int OwnBackdrops { get; set; } = 3;
+
+    public int OwnDays { get; set; } = 7;
+
     public IReadOnlyList<OwnRule> OwnRules() => (OwnCollections ?? []).Select(o => o.Rule()).ToList();
 
     public CollectionRules Collections() => new()

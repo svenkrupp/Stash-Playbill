@@ -30,6 +30,11 @@
 #PlaybillPage .pb-pair .checkboxContainer { margin: 0; }
 #PlaybillPage .pb-pair > label { display: flex; align-items: center; gap: .6em; white-space: nowrap; }
 #PlaybillPage .pb-pair input[type=number] { width: 4.6em; }
+#PlaybillPage .pb-turns { display: grid; gap: .7em; margin: 0 0 1em; max-width: 32em; }
+#PlaybillPage .pb-turns > div { display: grid; grid-template-columns: 6em auto auto; justify-content: start; gap: .3em 1.4em; align-items: center; }
+#PlaybillPage .pb-turns label { display: flex; align-items: center; gap: .5em; white-space: nowrap; }
+#PlaybillPage .pb-turns input[type=number] { width: 4.6em; }
+@media (max-width: 34em) { #PlaybillPage .pb-turns > div { grid-template-columns: auto auto; } #PlaybillPage .pb-turns > div > span { grid-column: 1 / -1; } }
 #PlaybillPage .pb-edit { background: rgba(127,127,127,.12); border-radius: .6em; padding: 1em; margin: 1em 0; }
 #PlaybillPage .pb-field { margin: 0 0 1.1em; }
 #PlaybillPage .pb-field input { width: 100%; box-sizing: border-box; margin: .4em 0 0; }
@@ -174,6 +179,19 @@
       <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="PicPersonBackdrop" type="checkbox" is="emby-checkbox" /><span>Performer backdrops</span></label></div>
       <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="PicEverything" type="checkbox" is="emby-checkbox" /><span>Collections and actors of normal movies too</span></label></div>
     </div>
+    <h3>Changing pictures on collections</h3>
+    <div class="checkboxContainer checkboxContainer-withDescription"><label class="emby-checkbox-label"><input id="RotatePictures" type="checkbox" is="emby-checkbox" /><span>More backdrops, and other ones every so many days</span></label>
+      <div class="fieldDescription checkboxFieldDescription">Works while “Fill these too” is on. Only pictures Playbill added get changed. One you picked yourself stays; delete it and Playbill takes over. No days = they never change.</div></div>
+    <div class="pb-sub">
+      <div class="pb-turns">
+        <div><span>Studios</span><label><input id="StudioBackdrops" type="number" min="1" max="20" is="emby-input" /><span>backdrops</span></label><label><span>every</span><input id="StudioDays" type="number" min="1" is="emby-input" placeholder="never" /><span>days</span></label></div>
+        <div><span>Networks</span><label><input id="NetworkBackdrops" type="number" min="1" max="20" is="emby-input" /><span>backdrops</span></label><label><span>every</span><input id="NetworkDays" type="number" min="1" is="emby-input" placeholder="never" /><span>days</span></label></div>
+        <div><span>Performers</span><label><input id="PerformerBackdrops" type="number" min="1" max="20" is="emby-input" /><span>backdrops</span></label><label><span>every</span><input id="PerformerDays" type="number" min="1" is="emby-input" placeholder="never" /><span>days</span></label></div>
+        <div><span>Your own</span><label><input id="OwnBackdrops" type="number" min="1" max="20" is="emby-input" /><span>backdrops</span></label><label><span>every</span><input id="OwnDays" type="number" min="1" is="emby-input" placeholder="never" /><span>days</span></label></div>
+      </div>
+      <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="RotatePoster" type="checkbox" is="emby-checkbox" /><span>Change the poster too</span></label></div>
+      <div class="pb-row" style="margin:0 0 1em"><button id="pb-rotate" is="emby-button" type="button" class="raised"><span>Change them all now</span></button></div>
+    </div>
   </details>
 
   <div id="pb-save" class="pb-save hide"><span>Not saved yet</span><button is="emby-button" type="submit" class="raised button-submit"><span>Save</span></button></div>
@@ -183,9 +201,10 @@
   var page = document.querySelector('#PlaybillPage');
   var id = '6f0b1f3e-6c0a-4a53-9b0e-3f6f5b2f7c41';
   var $ = function (x) { return page.querySelector('#' + x); };
-  var checks = ['Enabled', 'HideMen', 'HideTransMen', 'HideDirectors', 'PeopleInfo', 'AddDisambiguation', 'FillBackdrop', 'FillLogo', 'FillPeople', 'FillPoster', 'MakeCollections', 'StudioCollections', 'NetworkCollections', 'PerformerCollections', 'MorePictures', 'PicCollectionPoster', 'PicCollectionBackdrop', 'PicCollectionLogo', 'PicStudio', 'PicPersonBackdrop', 'PicEverything'];
+  var checks = ['Enabled', 'HideMen', 'HideTransMen', 'HideDirectors', 'PeopleInfo', 'AddDisambiguation', 'FillBackdrop', 'FillLogo', 'FillPeople', 'FillPoster', 'MakeCollections', 'StudioCollections', 'NetworkCollections', 'PerformerCollections', 'MorePictures', 'PicCollectionPoster', 'PicCollectionBackdrop', 'PicCollectionLogo', 'PicStudio', 'PicPersonBackdrop', 'PicEverything', 'RotatePictures', 'RotatePoster'];
   var texts = ['StashUrl', 'StashApiKey', 'PathJellyfin', 'PathStash', 'ReadyWhen', 'EveryMinutes', 'HidePeople', 'AlwaysShowPeople', 'StudioStyle', 'TagStyle', 'HideTags', 'ContentRating', 'SkipCollections', 'CardBackground', 'CardGlow'];
   var mins = ['StudioMin', 'NetworkMin', 'PerformerMin'];
+  var turns = ['Studio', 'Network', 'Performer', 'Own'];
   var config = null, timer = null, wasBusy = false, libsDrawn = false;
 
   function el(tag, text, cls) { var e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
@@ -319,6 +338,7 @@
     checks.forEach(function (k) { config[k] = $(k).checked; });
     texts.forEach(function (k) { config[k] = k === 'EveryMinutes' ? Math.max(1, parseInt($(k).value, 10) || 5) : $(k).value; });
     mins.forEach(function (k) { var n = parseInt($(k).value, 10); config[k] = n > 1 ? n : 0; });
+    turns.forEach(function (k) { config[k + 'Backdrops'] = Math.min(20, Math.max(1, parseInt($(k + 'Backdrops').value, 10) || 1)); config[k + 'Days'] = Math.max(0, parseInt($(k + 'Days').value, 10) || 0); });
     if (libsDrawn) config.Libraries = Array.prototype.filter.call(page.querySelectorAll('.pb-lib'), function (i) { return i.checked; }).map(function (i) { return i.value; });
     return ApiClient.updatePluginConfiguration(id, config).then(function (r) { dirty(false); return r; });
   }
@@ -462,6 +482,7 @@
       checks.forEach(function (k) { $(k).checked = !!c[k]; });
       texts.forEach(function (k) { $(k).value = c[k] === undefined || c[k] === null ? '' : c[k]; });
       mins.forEach(function (k) { $(k).value = c[k] > 1 ? c[k] : ''; });
+      turns.forEach(function (k) { $(k + 'Backdrops').value = c[k + 'Backdrops']; $(k + 'Days').value = c[k + 'Days'] || ''; });
       drawOwn();
       $('pb-edit').classList.add('hide'); $('pb-autolist').replaceChildren();
       if (!c.StashApiKey) $('pb-conn').open = true;
@@ -479,6 +500,7 @@
   });
   $('pb-preview').addEventListener('click', function () { start('Preview'); });
   $('pb-redraw').addEventListener('click', function () { start('Redraw'); window.scrollTo(0, 0); });
+  $('pb-rotate').addEventListener('click', function () { if (!$('RotatePictures').checked) { $('RotatePictures').checked = true; dirty(true); } start('Rotate'); window.scrollTo(0, 0); });
   $('pb-run').addEventListener('click', function () { start('Run'); });
   $('pb-test').addEventListener('click', function () {
     $('pb-tested').textContent = 'Asking…';

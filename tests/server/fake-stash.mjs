@@ -45,7 +45,7 @@ createServer(async (req, res) => {
   if (/\/(scene|studio|performer)\//.test(u.pathname)) {
     if (u.pathname.startsWith('/studio') && u.searchParams.get('default')) { res.writeHead(200, { 'content-type': 'image/svg+xml' }); return res.end(camera); }
     res.writeHead(200, { 'content-type': /^\/studio\/[24]\//.test(u.pathname) ? 'image/svg+xml' : 'image/png' });
-    return res.end(u.pathname.startsWith('/scene') ? png(320, 180, x => x % 80 < 40 ? [230, 120, 60] : [40, 80, 160]) : u.pathname.startsWith('/studio/4') ? inner : u.pathname.startsWith('/studio/2') ? svg : u.pathname.startsWith('/studio') ? png(200, 60, [200, 60, 60]) : png(100, 150, [60, 160, 90]));
+    return res.end(u.pathname.startsWith('/scene') ? png(320, 180, x => x % 80 < 40 ? [230, 120, 60] : [40, 80 + 15 * (u.pathname.split('/')[2] % 9), 160]) : u.pathname.startsWith('/studio/4') ? inner : u.pathname.startsWith('/studio/2') ? svg : u.pathname.startsWith('/studio') ? png(200, 60, [200, 60, 60]) : png(100, 150, [60, 160, 90]));
   }
   if (u.pathname !== '/graphql') return json({}, 404);
   asked++;

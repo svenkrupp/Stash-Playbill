@@ -1,5 +1,9 @@
 # What's new
 
+## 0.6.0.0
+
+Changing pictures on collections: more than one backdrop, and other backdrops and another poster every so many days, with separate numbers for studios, networks, performers and your own collections. Off until switched on. Only pictures Playbill added get changed, one you picked yourself stays.
+
 ## 0.5.0.0
 
 Your own collections: put together studios, networks, tags and performers, leave tags out, and see how many videos fit before saving. One studio alone works too, whatever the minimum is. Rules from the Auto Collections plugin that are about Stash can be taken over. Studio logos that point to missing pictures are drawn too.

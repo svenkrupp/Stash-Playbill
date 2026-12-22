@@ -148,6 +148,25 @@ var auto = AutoCollections.Parse("""<C><TitleMatchPairs><TitleMatchPair><TitleMa
 Is("auto collections", string.Join(" ; ", auto.Select(a => a.Name + "=" + string.Join("&", a.Parts.Select(p => p.Kind + ":" + p.Text)))), "GB=tag:Gangbang ; Bus inter=studio:Bang Bus&tag:Interracial");
 Is("broken file", AutoCollections.Parse("<x").Count, 0);
 
+List<Guid> T(params int[] n) => n.Select(G).ToList();
+string Turn(int number, int others, List<Guid> ours, bool change, params int[] titles)
+{
+    var (keep, add) = PicturePlan.Next(number, others, ours, T(titles), id => id != G(3), change, null);
+    return "keep " + J(keep.Select(k => titles.First(t => G(t) == k).ToString())) + " add " + J(add.Select(k => titles.First(t => G(t) == k).ToString()));
+}
+
+Is("empty collection: best first, one without a picture is skipped", Turn(3, 0, [], false, 1, 2, 3, 4, 5), "keep  add 1|2|4");
+Is("enough already", Turn(2, 0, T(1, 2), false, 1, 2, 4), "keep 1|2 add ");
+Is("one more", Turn(3, 0, T(1, 2), false, 1, 2, 4), "keep 1|2 add 4");
+Is("someone else's count", Turn(3, 2, T(1), false, 1, 2, 4), "keep 1 add ");
+Is("all are someone else's", Turn(1, 2, [], true, 1, 2, 4), "keep  add ");
+Is("time for others", Turn(2, 0, T(1, 2), true, 1, 2, 4, 5), "keep  add 4|5");
+Is("few titles: the newest stays", Turn(2, 0, T(1, 2), true, 1, 2, 4), "keep 2 add 4");
+Is("one title keeps its picture", Turn(1, 0, T(1), true, 1), "keep 1 add ");
+Is("fewer wanted", Turn(1, 0, T(1, 2), false, 1, 2, 4), "keep 2 add ");
+var six = new DateTime(2026, 1, 8, 6, 0, 0, DateTimeKind.Utc);
+Is("due after a week, a bit early is fine", (PicturePlan.Due(six.AddDays(-7).AddMinutes(2), 7, six), PicturePlan.Due(six.AddDays(-6), 7, six), PicturePlan.Due(six.AddDays(-99), 0, six), PicturePlan.Due(null, 7, six)), (true, false, false, false));
+
 string Svg(string s) => System.Text.Encoding.Latin1.GetString(SvgFix.WithoutOutsidePictures(System.Text.Encoding.Latin1.GetBytes(s)));
 Is("a picture beside the svg goes", Svg("<svg><image width=\"1\" xlink:href=\"ta_files/A.png\" transform=\"x\">\n</image><path d=\"M0\"/><image href='b.png'/></svg>"), "<svg><path d=\"M0\"/></svg>");
 Is("one inside stays", Svg("<svg><image href=\"data:image/png;base64,AA\"/><image xlink:href=\"x.png\"/></svg>"), "<svg><image href=\"data:image/png;base64,AA\"/></svg>");

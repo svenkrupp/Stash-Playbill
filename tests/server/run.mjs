@@ -1,5 +1,6 @@
 // The whole thing on a real Jellyfin: both plugins, a fake Stash, and the situations Playbill is made for.
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const JF = process.env.JF || 'http://127.0.0.1:8096', STASH = 'http://127.0.0.1:9999', MEDIA = process.env.MEDIA;
@@ -230,6 +231,13 @@ ok('one whose rule is gone stays', !!(await sets())['Just the network'], true);
 const ar = await jf('GET', '/StashPlaybill/AutoRules');
 ok('rules from Auto Collections', ar.rules.map(r => [r.name, r.tags.map(t => t.name), r.studios.map(t => t.name)]), [['Late ones', ['Late'], []], ['Two outside', ['Outdoor'], ['Site Two']]]);
 
+// pictures from before 0.6: nothing is known about them after the restart
+const stateFile = execFileSync('docker', ['exec', 'jf', 'sh', '-c', 'find /config -path "*stash-playbill/state.json"']).toString().trim();
+const old6 = JSON.parse(execFileSync('docker', ['exec', 'jf', 'cat', stateFile]).toString());
+ok('pictures it saved are remembered', Object.keys(old6.Shown).length >= 4, true);
+delete old6.Shown;
+execFileSync('docker', ['exec', '-i', 'jf', 'sh', '-c', `cat > ${stateFile}`], { input: JSON.stringify(old6) });
+
 // the older plugin goes
 execFileSync('docker', ['exec', 'jf', 'sh', '-c', 'rm -rf "/config/plugins/Stash (Extended)_1.3.0.0"']);
 execFileSync('docker', ['restart', 'jf']);
@@ -244,6 +252,39 @@ await scan();
 await until('a new file without the older plugin', async () => { const i = await get('fifth'); return i?.Name === 'Fifth Scene' && people(i).join() === 'Actor:Kim Kay' && i.BackdropImageTags.length === 1; });
 ok('links stay', link(await get('second'), 'Stash'), 'http://127.0.0.1:9999/scenes/8');
 ok('pages stay', (await annaPage()).PremiereDate?.slice(0, 10), '1991-02-03');
+
+// changing pictures
+const color = c => execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', `color=c=${c}:s=200x300:d=1`, '-frames:v', '1', '-f', 'mjpeg', '-']);
+const bytes = async (id, type) => { const r = await fetch(`${JF}/Items/${id}/Images/${type}`); return r.ok ? createHash('sha256').update(Buffer.from(await r.arrayBuffer())).digest('hex').slice(0, 10) : ''; };
+const shown = async name => { const x = (await sets())[name]; return { poster: x.ImageTags.Primary ? await bytes(x.Id, 'Primary') : '', back: await Promise.all(x.BackdropImageTags.map((_, i) => bytes(x.Id, 'Backdrop/' + i))) }; };
+const now6 = await items();
+for (const [n, c] of [['first', 'red'], ['second', 'green'], ['fourth', 'blue']]) await up(now6[n].Id, 'Primary', 'image/jpeg', color(c));
+b = await sets();
+await jf('DELETE', `/Items/${b['Site One'].Id}/Images/Backdrop/0`);
+await up(b['Site One'].Id, 'Backdrop', 'image/jpeg', color('white')); await up(b['Site One'].Id, 'Primary', 'image/jpeg', color('black'));
+const hisBefore = await shown('Site One'), annaBefore = await shown('Anna Ax');
+ok('one backdrop each, his own pictures are in', [hisBefore.back.length, annaBefore.back.length, !!hisBefore.poster], [1, 1, true]);
+const conf6 = await jf('GET', `/Plugins/${ID}/Configuration`);
+ok('changing pictures is off by itself', [conf6.RotatePictures, conf6.StudioBackdrops, conf6.StudioDays], [false, 3, 7]);
+await jf('POST', `/Plugins/${ID}/Configuration`, { ...conf6, RotatePictures: true, PerformerBackdrops: 2, StudioBackdrops: 2 });
+await until('more backdrops', async () => (await shown('Anna Ax')).back.length === 2 && (await shown('Site One')).back.length === 2, 90);
+await idle();
+const anna1 = await shown('Anna Ax'), his1 = await shown('Site One');
+ok('the first one is still there, and an empty poster is filled', [anna1.back[0], new Set(anna1.back).size, !!anna1.poster], [annaBefore.back[0], 2, true]);
+ok('his own stay first', [his1.back[0], his1.poster], [hisBefore.back[0], hisBefore.poster]);
+ok('change now', (await jf('POST', '/StashPlaybill/Rotate')).ok, true);
+await sleep(1000); await idle();
+const anna2 = await shown('Anna Ax'), his2 = await shown('Site One');
+console.log(JSON.stringify({ annaBefore, anna1, anna2, his1, his2, filled: (await jf('GET', '/StashPlaybill/Status')).pictures.filled }));
+ok('one from before 0.6 is known as ours and goes, still two', [anna2.back.includes(anna1.back[0]), new Set(anna2.back).size], [false, 2]);
+ok('another poster', !!anna2.poster && anna2.poster !== anna1.poster, true);
+ok('his own are untouched', [his2.back[0], his2.poster, his2.back.length], [hisBefore.back[0], hisBefore.poster, 2]);
+ok('ours next to it changed', his2.back[1] !== his1.back[1], true);
+await jf('POST', '/StashPlaybill/Run'); await sleep(1500); await idle();
+ok('nothing changes before its day', await shown('Anna Ax'), anna2);
+await jf('POST', `/Plugins/${ID}/Configuration`, { ...conf6, RotatePictures: true, PerformerBackdrops: 1, StudioBackdrops: 1 });
+await until('fewer: only ours go', async () => { const x = await shown('Site One'); return (await shown('Anna Ax')).back.length === 1 && x.back.length === 1 && x.back[0] === hisBefore.back[0]; }, 90);
+ok('no picture failed', (await jf('GET', '/StashPlaybill/Status')).pictures.failed, 0);
 
 console.log(`\n${ran - failed} of ${ran} ok, Stash was asked ${t.asked} times`);
 process.exit(failed ? 1 : 0);

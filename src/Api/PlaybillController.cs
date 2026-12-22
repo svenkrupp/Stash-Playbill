@@ -141,8 +141,12 @@ public sealed class PlaybillController(SyncEngine engine, Pictures pictures, Syn
         return Start(RunKind.Pictures);
     }
 
+    /// <summary>Other pictures on every collection now, without waiting for its day.</summary>
+    [HttpPost("Rotate")]
+    public ActionResult Rotate() => Start(RunKind.Pictures, true);
+
     // the page asks Status for the progress
-    private ActionResult Start(RunKind kind)
+    private ActionResult Start(RunKind kind, bool change = false)
     {
         // saving settings starts a check by itself, so "busy" is normal here: this one goes after it
         if (!engine.Ask(kind == RunKind.Preview ? "preview" : "run"))
@@ -154,7 +158,7 @@ public sealed class PlaybillController(SyncEngine engine, Pictures pictures, Syn
         {
             try
             {
-                await engine.RunAsync(kind, null, CancellationToken.None).ConfigureAwait(false);
+                await engine.RunAsync(kind, null, CancellationToken.None, change).ConfigureAwait(false);
                 if (kind == RunKind.Full && Plugin.Instance.Configuration.MakeCollections)
                 {
                     await engine.RunAsync(RunKind.Collections, null, CancellationToken.None).ConfigureAwait(false);

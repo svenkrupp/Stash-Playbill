@@ -18,7 +18,7 @@ using StashPlaybill.Core;
 namespace StashPlaybill.Sync;
 
 /// <summary>Fills empty pictures on collections, studios and people. One that's there always stays.</summary>
-public sealed class Pictures(ILibraryManager library, IProviderManager providers, SyncState state, ILogger<Pictures> logger)
+public sealed class Pictures(ILibraryManager library, IProviderManager providers, SyncState state, CollectionPictures sets, ILogger<Pictures> logger)
 {
     private static readonly BaseItemKind[] Titles = [BaseItemKind.Movie, BaseItemKind.Series, BaseItemKind.Video];
 
@@ -30,38 +30,7 @@ public sealed class Pictures(ILibraryManager library, IProviderManager providers
 
     public async Task RunAsync(IReadOnlyList<(BaseItem Item, StashScene Scene)> pairs, PluginConfiguration c, RuleSet rules, StashClient stash, Report report, bool preview, IProgress<double> progress, CancellationToken ct)
     {
-        var ours = pairs.Select(p => p.Item.Id).ToHashSet();
-        if (c.PicCollectionBackdrop || c.PicCollectionPoster)
-        {
-            foreach (var set in library.GetItemList(new InternalItemsQuery { IncludeItemTypes = [BaseItemKind.BoxSet], Recursive = true }).OfType<BoxSet>())
-            {
-                ct.ThrowIfCancellationRequested();
-                var back = c.PicCollectionBackdrop && !set.HasImage(ImageType.Backdrop, 0);
-                var poster = c.PicCollectionPoster && !set.HasImage(ImageType.Primary, 0);
-                if (!back && !poster)
-                {
-                    continue;
-                }
-
-                var members = set.GetLinkedChildren();
-                if (!c.PicEverything && !members.Any(m => ours.Contains(m.Id)))
-                {
-                    continue;
-                }
-
-                var best = members.OrderByDescending(m => m.CommunityRating ?? 0).ThenBy(m => m.SortName, StringComparer.OrdinalIgnoreCase).ToList();
-                if (back)
-                {
-                    await CopyAsync(set, ImageType.Backdrop, Backdrop(best), 1920, "collection backdrops", report, preview, ct).ConfigureAwait(false);
-                }
-
-                if (poster)
-                {
-                    await CopyAsync(set, ImageType.Primary, best.Select(m => Local(m, ImageType.Primary)).FirstOrDefault(p => p is not null), 800, "collection posters", report, preview, ct).ConfigureAwait(false);
-                }
-            }
-        }
-
+        await sets.RunAsync(pairs, c, rules, report, preview, ct).ConfigureAwait(false);
         var logos = Logos(pairs);
         if (c.PicCollectionLogo || c.FillLogo)
         {
@@ -253,6 +222,10 @@ public sealed class Pictures(ILibraryManager library, IProviderManager providers
     }
 
     // some titles have the studio's logo as their backdrop: only if there's nothing better
+    /// <summary>A title's backdrop, unless it's the logo once more.</summary>
+    internal static string? RealBackdrop(BaseItem item)
+        => Local(item, ImageType.Backdrop) is { } back && (Local(item, ImageType.Logo) is not { } logo || new FileInfo(logo).Length != new FileInfo(back).Length) ? back : null;
+
     private static string? Backdrop(IEnumerable<BaseItem> items)
     {
         string? second = null;
@@ -274,7 +247,7 @@ public sealed class Pictures(ILibraryManager library, IProviderManager providers
         return second;
     }
 
-    private static string? Local(BaseItem item, ImageType type)
+    internal static string? Local(BaseItem item, ImageType type)
         => item.GetImageInfo(type, 0) is { IsLocalFile: true } i && File.Exists(i.Path) ? i.Path : null;
 
     private Task CopyAsync(BaseItem to, ImageType type, string? from, int width, string what, Report report, bool preview, CancellationToken ct)
@@ -297,7 +270,9 @@ public sealed class Pictures(ILibraryManager library, IProviderManager providers
         }
     }
 
-    private async Task<bool> SaveAsync(BaseItem item, ImageType type, StashImage image, CancellationToken ct)
+    private Task<bool> SaveAsync(BaseItem item, ImageType type, StashImage image, CancellationToken ct) => SaveAsync(providers, item, type, image, ct);
+
+    internal static async Task<bool> SaveAsync(IProviderManager providers, BaseItem item, ImageType type, StashImage image, CancellationToken ct)
     {
         using var stream = new MemoryStream(image.Bytes);
         await providers.SaveImage(item, stream, image.Mime, type, null, ct).ConfigureAwait(false);

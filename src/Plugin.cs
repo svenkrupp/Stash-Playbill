@@ -79,6 +79,7 @@ public sealed class Services : IPluginServiceRegistrator
         services.AddSingleton<LinkBook>();
         services.AddSingleton<People>();
         services.AddSingleton<Collections>();
+        services.AddSingleton<CollectionPictures>();
         services.AddSingleton<Pictures>();
         services.AddSingleton<SyncEngine>();
         services.AddHostedService<SyncLoop>();
