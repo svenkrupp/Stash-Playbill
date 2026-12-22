@@ -146,7 +146,7 @@ await until('the studio follows', async () => studios(await get('first')).join()
 await jf('POST', '/StashPlaybill/Run'); await sleep(2000); await idle(); await sleep(2000); await idle(); await sleep(2000); await idle();
 b = await sets();
 ok('taken out of our own collection', await inside(b['My Network']), ['fourth']);
-ok('a renamed one is not made again', Object.keys(b).sort(), ['Anna Ax', 'My Network', 'Site One']);
+ok('a renamed one is not made again, and Site Two has two now', Object.keys(b).sort(), ['Anna Ax', 'My Network', 'Site One', 'Site Two']);
 ok('left in the older one', (await inside(b['Site One'])).includes('first'), true);
 
 // nothing left to do, nothing touched that isn't ours
