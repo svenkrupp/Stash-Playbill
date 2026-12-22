@@ -46,6 +46,26 @@ public sealed class SyncEngine(ILibraryManager library, IProviderManager provide
 
     public double Progress { get; private set; }
 
+    /// <summary>Gets what someone asked for on the page and hasn't started or finished yet. Empty = nothing.</summary>
+    public string Asked { get; private set; } = string.Empty;
+
+    /// <summary>Takes one request from the page. It waits its turn when something else is running. False = there is one already.</summary>
+    public bool Ask(string what)
+    {
+        lock (_fresh)
+        {
+            if (Asked.Length > 0)
+            {
+                return false;
+            }
+
+            Asked = what;
+            return true;
+        }
+    }
+
+    public void Answered() => Asked = string.Empty;
+
     public int PendingCount => _fresh.Count + state.Data.Pending.Count;
 
     private static PluginConfiguration Config => Plugin.Instance.Configuration;

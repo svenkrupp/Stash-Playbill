@@ -30,6 +30,7 @@ public sealed class PlaybillController(SyncEngine engine, SyncState state, ILibr
     {
         version = Plugin.Instance.Version.ToString(),
         busy = engine.Busy,
+        asked = engine.Asked,
         progress = engine.Progress,
         pending = engine.PendingCount,
         folder = state.Folder,
@@ -66,9 +67,10 @@ public sealed class PlaybillController(SyncEngine engine, SyncState state, ILibr
     // the page asks Status for the progress
     private ActionResult Start(RunKind kind)
     {
-        if (engine.Busy.Length > 0)
+        // saving settings starts a check by itself, so "busy" is normal here: this one goes after it
+        if (!engine.Ask(kind == RunKind.Preview ? "preview" : "run"))
         {
-            return Answer(new { ok = false, text = "It's already busy." });
+            return Answer(new { ok = false, text = "One is waiting or running already." });
         }
 
         _ = Task.Run(async () =>
@@ -89,6 +91,10 @@ public sealed class PlaybillController(SyncEngine engine, SyncState state, ILibr
             catch (Exception e)
             {
                 logger.LogError(e, "Stash Playbill: the check stopped");
+            }
+            finally
+            {
+                engine.Answered();
             }
         });
         return Answer(new { ok = true });

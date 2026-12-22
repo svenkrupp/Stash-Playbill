@@ -46,7 +46,7 @@ const full = async i => jf('GET', `/Users/${user}/Items/${i.Id}`);
 const get = async name => { const i = (await items())[name]; return i && full(i); };
 const people = i => (i.People || []).map(p => p.Type + ':' + p.Name).sort();
 const studios = i => (i.Studios || []).map(s => s.Name).sort();
-const idle = () => until('idle', async () => !(await jf('GET', '/StashPlaybill/Status')).busy, 120);
+const idle = () => until('idle', async () => { const x = await jf('GET', '/StashPlaybill/Status'); return !x.busy && !x.asked; }, 120);
 const scan = async () => { await jf('POST', '/Library/Refresh'); await sleep(2000); await until('scan done', async () => (await jf('GET', '/ScheduledTasks')).find(t => t.Key === 'RefreshLibrary').State === 'Idle', 180); };
 await scan();
 await until('all four files are in', async () => Object.keys(await items()).length === 4);
@@ -116,8 +116,12 @@ const inside = async b => (await jf('GET', `/Users/${user}/Items?ParentId=${b.Id
 const conf = await jf('GET', `/Plugins/${ID}/Configuration`);
 ok('collections are off by themselves', [conf.MakeCollections, conf.MorePictures, conf.StudioMin, conf.PerformerMin], [false, false, 50, 10]);
 const mins = { StudioMin: 2, NetworkMin: 2, PerformerMin: 3 };
-await jf('POST', `/Plugins/${ID}/Configuration`, { ...conf, ...mins }); await sleep(3000); await idle();
-await jf('POST', '/StashPlaybill/Preview'); await sleep(1500); await idle();
+await jf('POST', `/Plugins/${ID}/Configuration`, { ...conf, ...mins });
+// right after saving, like the page does with unsaved changes: the preview waits for the check that saving starts
+await sleep(20);
+ok('preview is taken while busy', (await jf('POST', '/StashPlaybill/Preview')).ok, true);
+ok('but not twice', (await jf('POST', '/StashPlaybill/Preview')).ok, false);
+await sleep(500); await idle();
 s = await jf('GET', '/StashPlaybill/Status');
 const plan = s.preview.collections.map(c => [c.name, c.kind, c.titles, c.new, c.added, c.others]).sort();
 ok('preview lists the collections', plan, [['Anna Ax', 'performer', 3, true, 3, 0], ['Big Network', 'network', 2, true, 2, 0], ['Site One', 'studio', 3, false, 3, 1]]);

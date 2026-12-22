@@ -231,13 +231,13 @@
   }
 
   function show(s) {
-    var busy = !!s.busy;
-    $('pb-bar').classList.toggle('hide', !busy || s.busy === 'quick');
+    var busy = !!(s.busy || s.asked);
+    $('pb-bar').classList.toggle('hide', !busy || (s.busy === 'quick' && !s.asked));
     $('pb-bar').firstElementChild.style.width = Math.round(s.progress * 100) + '%';
     $('pb-preview').disabled = $('pb-run').disabled = busy;
     $('pb-older').classList.toggle('hide', !s.olderPlugin);
     var last = s.quick || s.full;
-    $('pb-state').textContent = busy ? (s.busy === 'preview' ? 'Comparing, nothing is changed…' : 'Working…') : config && config.Enabled && last ? 'Last look: ' + when(last.finished) + (last.error ? ' (' + last.error + ')' : '') : config && !config.Enabled ? 'Off. Try Preview first, it changes nothing.' : '';
+    $('pb-state').textContent = busy ? (s.asked === 'preview' ? (s.busy === 'preview' ? 'Preview: comparing, nothing is changed…' : 'Preview comes right after this check…') : 'Working…') : config && config.Enabled && last ? 'Last look: ' + when(last.finished) + (last.error ? ' (' + last.error + ')' : '') : config && !config.Enabled ? 'Off. Try Preview first, it changes nothing.' : '';
     if (!libsDrawn && config) {
       libsDrawn = true;
       $('pb-libs').replaceChildren.apply($('pb-libs'), s.libraries.filter(function (l) { return l.type !== 'boxsets'; }).map(function (l) {
