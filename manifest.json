@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/svenkrupp/Stash-Playbill/main/art/playbill-card.png",
     "versions": [
       {
+        "version": "0.6.0.0",
+        "changelog": "Changing pictures on collections: more than one backdrop, and other backdrops and another poster every so many days, with separate numbers for studios, networks, performers and your own collections. Off until switched on. Only pictures Playbill added get changed, one you picked yourself stays.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/svenkrupp/Stash-Playbill/releases/download/v0.6.0.0/stash-playbill_0.6.0.0.zip",
+        "checksum": "403dc2e00bcf1f3a9153b2eb2cfc084a",
+        "timestamp": "2026-12-23T00:45:34Z"
+      },
+      {
         "version": "0.5.0.0",
         "changelog": "Your own collections: put together studios, networks, tags and performers, leave tags out, and see how many videos fit before saving. One studio alone works too, whatever the minimum is. Rules from the Auto Collections plugin that are about Stash can be taken over. Studio logos that point to missing pictures are drawn too.",
         "targetAbi": "12.0.0.0",
