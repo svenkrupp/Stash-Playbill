@@ -312,6 +312,9 @@ ok('the picked poster is on it', !!picked && picked !== wasPoster, true);
 await jf('POST', '/StashPlaybill/Rotate'); await sleep(1000); await idle();
 ok('and it stays when pictures change', (await shown('Anna Ax')).poster, picked);
 ok('picking a made-up one is refused', await choose(annaSet, 'Primary', chop(posters.mine[0].Url)).then(() => 'taken', e => /: 404/.test(e.message)), true);
+// the older plugin left her Stash's silhouette as a photo
+const kimId = (await get('first')).People.find(p => p.Name === 'Kim Kay').Id;
+await jf('DELETE', `/Items/${kimId}/Images/Primary`).catch(() => {});
 const firstNow = await get('first'), annaNow = firstNow.People.find(p => p.Name === 'Anna Ax'), kimNow = firstNow.People.find(p => p.Name === 'Kim Kay');
 ok('a performer: the photo and posters of the titles', [(await offered(annaNow.Id, 'Primary')).mine.length >= 3, (await offered(annaNow.Id, 'Backdrop')).mine.length >= 2], [true, true]);
 ok('a performer without a photo: only posters', [(await offered(kimNow.Id, 'Primary')).mine.length > 0, !!kimNow.PrimaryImageTag], [true, false]);
