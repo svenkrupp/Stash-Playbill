@@ -75,6 +75,14 @@ public sealed class StashClient(HttpClient http, string url, string apiKey)
         }
     }
 
+    /// <summary>Where a performer's photo is. Empty when Stash doesn't know them.</summary>
+    public async Task<string> PerformerImageAsync(string id, CancellationToken ct)
+    {
+        var data = await QueryAsync("query($id:ID!){findPerformer(id:$id){image_path}}", new { id }, ct).ConfigureAwait(false);
+        var found = data.GetProperty("findPerformer");
+        return found.ValueKind == JsonValueKind.Object ? StashScene.Str(found, "image_path") : string.Empty;
+    }
+
     /// <summary>Studios, tags or performers whose name (or alias) has this in it, the ones with the most videos first.</summary>
     public async Task<List<StashName>> FindAsync(string kind, string text, int count, CancellationToken ct)
     {

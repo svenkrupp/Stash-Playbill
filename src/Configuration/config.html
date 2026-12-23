@@ -192,6 +192,9 @@
       <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="RotatePoster" type="checkbox" is="emby-checkbox" /><span>Change the poster too</span></label></div>
       <div class="pb-row" style="margin:0 0 1em"><button id="pb-rotate" is="emby-button" type="button" class="raised"><span>Change them all now</span></button></div>
     </div>
+    <h3>Picking one yourself</h3>
+    <div class="checkboxContainer checkboxContainer-withDescription"><label class="emby-checkbox-label"><input id="PickPictures" type="checkbox" is="emby-checkbox" /><span>Offer pictures under Edit images</span></label>
+      <div class="fieldDescription checkboxFieldDescription">Open a collection, performer or title, then Edit images and the magnifying glass. A collection offers the posters, backdrops and logos of its own titles, a performer the photo from Stash and pictures from their titles, a title its cover and logos. What you pick stays. A poster next to the video always wins, so for those titles no poster is offered.</div></div>
   </details>
 
   <div id="pb-save" class="pb-save hide"><span>Not saved yet</span><button is="emby-button" type="submit" class="raised button-submit"><span>Save</span></button></div>
@@ -201,7 +204,7 @@
   var page = document.querySelector('#PlaybillPage');
   var id = '6f0b1f3e-6c0a-4a53-9b0e-3f6f5b2f7c41';
   var $ = function (x) { return page.querySelector('#' + x); };
-  var checks = ['Enabled', 'HideMen', 'HideTransMen', 'HideDirectors', 'PeopleInfo', 'AddDisambiguation', 'FillBackdrop', 'FillLogo', 'FillPeople', 'FillPoster', 'MakeCollections', 'StudioCollections', 'NetworkCollections', 'PerformerCollections', 'MorePictures', 'PicCollectionPoster', 'PicCollectionBackdrop', 'PicCollectionLogo', 'PicStudio', 'PicPersonBackdrop', 'PicEverything', 'RotatePictures', 'RotatePoster'];
+  var checks = ['Enabled', 'HideMen', 'HideTransMen', 'HideDirectors', 'PeopleInfo', 'AddDisambiguation', 'FillBackdrop', 'FillLogo', 'FillPeople', 'FillPoster', 'MakeCollections', 'StudioCollections', 'NetworkCollections', 'PerformerCollections', 'MorePictures', 'PicCollectionPoster', 'PicCollectionBackdrop', 'PicCollectionLogo', 'PicStudio', 'PicPersonBackdrop', 'PicEverything', 'RotatePictures', 'RotatePoster', 'PickPictures'];
   var texts = ['StashUrl', 'StashApiKey', 'PathJellyfin', 'PathStash', 'ReadyWhen', 'EveryMinutes', 'HidePeople', 'AlwaysShowPeople', 'StudioStyle', 'TagStyle', 'HideTags', 'ContentRating', 'SkipCollections', 'CardBackground', 'CardGlow'];
   var mins = ['StudioMin', 'NetworkMin', 'PerformerMin'];
   var turns = ['Studio', 'Network', 'Performer', 'Own'];

@@ -160,6 +160,9 @@ public class PluginConfiguration : BasePluginConfiguration
 
     public int OwnDays { get; set; } = 7;
 
+    /// <summary>Gets or sets a value indicating whether Edit images can search pictures from Stash.</summary>
+    public bool PickPictures { get; set; }
+
     public IReadOnlyList<OwnRule> OwnRules() => (OwnCollections ?? []).Select(o => o.Rule()).ToList();
 
     public CollectionRules Collections() => new()

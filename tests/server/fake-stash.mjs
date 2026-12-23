@@ -78,7 +78,7 @@ createServer(async (req, res) => {
     const pick = m => [...m.values()].filter(x => x.name.toLowerCase().includes(v.f.q.toLowerCase())).sort((a, b) => b.scene_count - a.scene_count);
     return json({ data: /findStudios/.test(text) ? { findStudios: { studios: pick(st) } } : /findTags/.test(text) ? { findTags: { tags: pick(tg) } } : { findPerformers: { performers: pick(pf) } } });
   }
-  if (/findPerformer\(/.test(text)) { const p = people.find(p => p.id === (text.match(/findPerformer\(id:"?(\d+)/) || [])[1]); data.findPerformer = p ? person(p, base) : null; }
+  if (/findPerformer\(/.test(text)) { const p = people.find(p => p.id === (v.id || (text.match(/findPerformer\(id:"?(\d+)/) || [])[1])); data.findPerformer = p ? person(p, base) : null; }
   if (/findPerformers\(/.test(text)) { const f = v.p?.updated_at?.value; const l = people.map(p => person(p, base)).filter(p => (!v.ids || v.ids.includes(p.id)) && (!f || p.updated_at > f)); data.findPerformers = { count: l.length, performers: l }; }
   if (/findStudio\(/.test(text)) data.findStudio = null;
   if (/findStudios\(/.test(text)) data.findStudios = { studios: [] };

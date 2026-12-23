@@ -6,6 +6,7 @@ A Jellyfin 12 plugin that keeps Jellyfin the same as [Stash](https://github.com/
 - **Clean metadata.** Leave out men, directors, names or tags. Whoever slipped in before gets removed.
 - **Collections** from studios, networks and performers, from a number of videos you choose, and your own from any mix of studios, tags and performers.
 - **Pictures** for collections, studios and performers that have none.
+- **Pick one yourself.** Edit images can search the pictures that belong to a collection, performer or title.
 - **Preview first.** It shows what would change, title by title. Nothing is written until you switch it on.
 - Fields you lock in Jellyfin stay yours. Pictures only fill empty places. Libraries without files from Stash are never touched, and nothing is ever written to Stash.
 

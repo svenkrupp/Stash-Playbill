@@ -30,5 +30,16 @@ with sync_playwright() as p:
         print(name, 'wider than the screen:', g.evaluate("[...document.querySelectorAll('#PlaybillPage *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).map(e => e.tagName + '.' + e.className).slice(0,5)"))
         g.locator('#HideMen').evaluate('e => e.click()'); g.wait_for_timeout(200)
         print(name, 'save bar shows:', g.locator('#pb-save').is_visible())
+        try:
+            # what picking looks like in Jellyfin itself
+            g.set_viewport_size({'width': w, 'height': h})
+            g.goto('http://127.0.0.1:8096/web/#/details?id=' + open(f'{out}/pick.txt').read()); g.wait_for_timeout(5000)
+            g.locator('.btnMoreCommands:visible').first.click(); g.wait_for_timeout(1000)
+            g.locator('[data-id="editimages"]').first.click(); g.wait_for_timeout(2500)
+            g.locator('.btnSearchImages, .btnBrowseAllImages').first.click(); g.wait_for_timeout(4000)
+            g.screenshot(path=f'{out}/{name}-pick.png')
+            print(name, 'pictures drawn:', g.evaluate("[...document.querySelectorAll('.availableImagesList .cardImageContainer')].map(e => getComputedStyle(e).backgroundImage.includes('StashPlaybill/Picture'))"))
+        except Exception as e:
+            print(name, 'no picture of picking:', str(e)[:300]); g.screenshot(path=f'{out}/{name}-pick.png')
         c.close()
     b.close()

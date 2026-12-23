@@ -290,5 +290,43 @@ await jf('POST', `/Plugins/${ID}/Configuration`, { ...conf6, RotatePictures: tru
 await until('fewer: only ours go', async () => { const x = await shown('Site One'); return (await shown('Anna Ax')).back.length === 1 && x.back.length === 1 && x.back[0] === hisBefore.back[0]; }, 90);
 ok('no picture failed', (await jf('GET', '/StashPlaybill/Status')).pictures.failed, 0);
 
+// picking a picture under Edit images
+const offered = async (id, type) => { const r = await jf('GET', `/Items/${id}/RemoteImages?type=${type}`); return { mine: r.Images.filter(i => i.ProviderName === 'Stash Playbill'), listed: r.Providers.includes('Stash Playbill') }; };
+const choose = (id, type, url) => jf('POST', `/Items/${id}/RemoteImages/Download?type=${type}&imageUrl=${encodeURIComponent(url)}`);
+b = await sets();
+const annaSet = b['Anna Ax'].Id, conf7 = await jf('GET', `/Plugins/${ID}/Configuration`);
+ok('picking is off by itself', [conf7.PickPictures, await offered(annaSet, 'Primary')], [false, { mine: [], listed: false }]);
+await jf('POST', `/Plugins/${ID}/Configuration`, { ...conf7, PickPictures: true });
+await sleep(1500); await idle();
+const posters = await offered(annaSet, 'Primary'), backs = await offered(annaSet, 'Backdrop');
+ok('a collection offers what its titles have', [posters.listed, posters.mine.length >= 3, backs.mine.length >= 3], [true, true, true]);
+ok('nothing about Stash is in the address', [...posters.mine, ...backs.mine].every(i => /^\/StashPlaybill\/Picture\/[\w.-]+$/.test(i.Url)), true);
+const look = async u => { const r = await fetch(JF + u); return [r.status, (r.headers.get('content-type') || '').split(';')[0]]; };
+ok('the page can show it', await look(posters.mine[0].Url), [200, 'image/jpeg']);
+const chop = u => u.replace(/Picture\/(.)/, (_, c) => 'Picture/' + (c === 'A' ? 'B' : 'A'));
+ok('a made-up address gives nothing', (await look(chop(posters.mine[0].Url)))[0], 404);
+const wasPoster = (await shown('Anna Ax')).poster;
+await choose(annaSet, 'Primary', posters.mine.at(-1).Url);
+const picked = (await shown('Anna Ax')).poster;
+ok('the picked poster is on it', !!picked && picked !== wasPoster, true);
+await jf('POST', '/StashPlaybill/Rotate'); await sleep(1000); await idle();
+ok('and it stays when pictures change', (await shown('Anna Ax')).poster, picked);
+ok('picking a made-up one is refused', await choose(annaSet, 'Primary', chop(posters.mine[0].Url)).then(() => 'taken', e => /: 404/.test(e.message)), true);
+const firstNow = await get('first'), annaNow = firstNow.People.find(p => p.Name === 'Anna Ax'), kimNow = firstNow.People.find(p => p.Name === 'Kim Kay');
+ok('a performer: the photo and posters of the titles', [(await offered(annaNow.Id, 'Primary')).mine.length >= 3, (await offered(annaNow.Id, 'Backdrop')).mine.length >= 2], [true, true]);
+ok('a performer without a photo: only posters', [(await offered(kimNow.Id, 'Primary')).mine.length > 0, !!kimNow.PrimaryImageTag], [true, false]);
+const fourthNow = await get('fourth'), logos7 = await offered(fourthNow.Id, 'Logo'), thumbs7 = await offered(fourthNow.Id, 'Thumb');
+ok('a title: both logos and the cover', [logos7.mine.length, thumbs7.mine.length], [2, 1]);
+ok('straight from Stash', [await look(logos7.mine[1].Url), await look(thumbs7.mine[0].Url)], [[200, 'image/svg+xml'], [200, 'image/jpeg']]);
+await choose(fourthNow.Id, 'Thumb', thumbs7.mine[0].Url);
+ok('and it can be picked', !!(await get('fourth')).ImageTags.Thumb, true);
+ok('a normal movie offers nothing', await offered((await items())['Real Movie (1999)'].Id, 'Primary'), { mine: [], listed: false });
+// Jellyfin asks the same during a refresh: then nothing may come from here
+await jf('POST', `/Items/${kimNow.Id}/Refresh?metadataRefreshMode=FullRefresh&imageRefreshMode=FullRefresh&replaceAllMetadata=false&replaceAllImages=false`);
+await sleep(8000);
+ok('a refresh doesn\'t pick by itself', !!(await full(kimNow)).ImageTags?.Primary, false);
+ok('still nothing written to Stash', (await (await fetch(STASH + '/test')).json()).bad, []);
+mkdirSync('shots', { recursive: true }); writeFileSync('shots/pick.txt', annaSet);
+
 console.log(`\n${ran - failed} of ${ran} ok, Stash was asked ${t.asked} times`);
 process.exit(failed ? 1 : 0);

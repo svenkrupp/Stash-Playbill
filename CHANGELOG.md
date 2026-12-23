@@ -1,5 +1,9 @@
 # What's new
 
+## 0.7.0.0
+
+Pick a picture yourself: Edit images can search Stash Playbill for pictures. Collections offer the posters, backdrops and logos of their own titles, performers the photo from Stash and pictures from their titles, titles their cover and logos. Off until switched on. A picked picture stays, also when pictures on collections change.
+
 ## 0.6.0.0
 
 Changing pictures on collections: more than one backdrop, and other backdrops and another poster every so many days, with separate numbers for studios, networks, performers and your own collections. Off until switched on. Only pictures Playbill added get changed, one you picked yourself stays.

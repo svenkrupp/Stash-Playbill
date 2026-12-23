@@ -8,10 +8,12 @@ using MediaBrowser.Controller;
 using MediaBrowser.Controller.Plugins;
 using MediaBrowser.Model.Plugins;
 using MediaBrowser.Model.Serialization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using StashPlaybill.Configuration;
 using StashPlaybill.Core;
+using StashPlaybill.Providers;
 using StashPlaybill.Sync;
 
 namespace StashPlaybill;
@@ -82,6 +84,9 @@ public sealed class Services : IPluginServiceRegistrator
         services.AddSingleton<CollectionPictures>();
         services.AddSingleton<Pictures>();
         services.AddSingleton<SyncEngine>();
+        services.AddSingleton<PickBook>();
+        services.AddHttpContextAccessor();
+        services.Configure<MvcOptions>(o => o.Filters.Add<PickFilter>());
         services.AddHostedService<SyncLoop>();
     }
 }

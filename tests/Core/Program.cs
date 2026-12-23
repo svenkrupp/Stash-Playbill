@@ -171,5 +171,11 @@ string Svg(string s) => System.Text.Encoding.Latin1.GetString(SvgFix.WithoutOuts
 Is("a picture beside the svg goes", Svg("<svg><image width=\"1\" xlink:href=\"ta_files/A.png\" transform=\"x\">\n</image><path d=\"M0\"/><image href='b.png'/></svg>"), "<svg><path d=\"M0\"/></svg>");
 Is("one inside stays", Svg("<svg><image href=\"data:image/png;base64,AA\"/><image xlink:href=\"x.png\"/></svg>"), "<svg><image href=\"data:image/png;base64,AA\"/></svg>");
 
+byte[] key = [1, 2, 3], other = [1, 2, 4];
+var ticket = PictureTicket.Make(key, "Primary|stash|/scene/7/screenshot?t=1");
+Is("a ticket comes back as it was", PictureTicket.Read(key, ticket), "Primary|stash|/scene/7/screenshot?t=1");
+Is("it fits in an address", ticket.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '-' or '_' or '.'), true);
+Is("another key, a changed one and nonsense are nothing", (PictureTicket.Read(other, ticket), PictureTicket.Read(key, "A" + ticket[1..]), PictureTicket.Read(key, "x.y.z"), PictureTicket.Read(key, "é.é"), PictureTicket.Read(key, null)), (null, null, null, null, null));
+
 Console.WriteLine($"{ran - failed} of {ran} ok");
 return failed == 0 ? 0 : 1;
