@@ -238,6 +238,8 @@ public sealed class CollectionPictures(ILibraryManager library, IProviderManager
             }
         }
 
+        // oldest first, as they were added: Jellyfin doesn't promise to give them back in that order
+        mine.Backdrops = mine.Backdrops.OrderBy(b => known.Backdrops.FindIndex(k => k.Path == b.Path && k.Print == b.Print)).ToList();
         if (set.GetImageInfo(ImageType.Primary, 0) is { } poster)
         {
             mine.Poster = await LookAsync(poster, known.Poster is null ? [] : [known.Poster], ImageType.Primary, PosterWidth).ConfigureAwait(false);
