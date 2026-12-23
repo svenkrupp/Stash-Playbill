@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/svenkrupp/Stash-Playbill/main/art/playbill-card.png",
     "versions": [
       {
+        "version": "0.7.0.0",
+        "changelog": "Pick a picture yourself: Edit images can search Stash Playbill for pictures. Collections offer the posters, backdrops and logos of their own titles, performers the photo from Stash and pictures from their titles, titles their cover and logos. Off until switched on. A picked picture stays, also when pictures on collections change.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/svenkrupp/Stash-Playbill/releases/download/v0.7.0.0/stash-playbill_0.7.0.0.zip",
+        "checksum": "5d8503e85221a52f5483ef67760b3917",
+        "timestamp": "2026-12-23T01:47:30Z"
+      },
+      {
         "version": "0.6.0.0",
         "changelog": "Changing pictures on collections: more than one backdrop, and other backdrops and another poster every so many days, with separate numbers for studios, networks, performers and your own collections. Off until switched on. Only pictures Playbill added get changed, one you picked yourself stays.",
         "targetAbi": "12.0.0.0",
