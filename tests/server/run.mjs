@@ -262,6 +262,7 @@ for (const [n, c] of [['first', 'red'], ['second', 'green'], ['fourth', 'blue']]
 b = await sets();
 await jf('DELETE', `/Items/${b['Site One'].Id}/Images/Backdrop/0`);
 await up(b['Site One'].Id, 'Backdrop', 'image/jpeg', color('white')); await up(b['Site One'].Id, 'Primary', 'image/jpeg', color('black'));
+await jf('DELETE', `/Items/${b['Anna Ax'].Id}/Images/Primary`);
 const hisBefore = await shown('Site One'), annaBefore = await shown('Anna Ax');
 ok('one backdrop each, his own pictures are in', [hisBefore.back.length, annaBefore.back.length, !!hisBefore.poster], [1, 1, true]);
 const conf6 = await jf('GET', `/Plugins/${ID}/Configuration`);
