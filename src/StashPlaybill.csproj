@@ -4,7 +4,7 @@
     <AssemblyName>Jellyfin.Plugin.StashPlaybill</AssemblyName>
     <RootNamespace>StashPlaybill</RootNamespace>
     <Nullable>enable</Nullable>
-    <Version>0.7.0.0</Version>
+    <Version>0.8.0.0</Version>
     <AssemblyVersion>$(Version)</AssemblyVersion>
     <FileVersion>$(Version)</FileVersion>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>

@@ -38,6 +38,9 @@ public sealed record OwnRule
     /// <summary>Gets the one studio this is about, when it's about nothing else. Its logo fits then.</summary>
     public string? OnlyStudio => Studios.Count == 1 && Tags.Count + Performers.Count == 0 ? Studios[0] : null;
 
+    /// <summary>Gets the one performer this is about, when it's about nothing else. Their photo fits then.</summary>
+    public string? OnlyPerformer => Performers.Count == 1 && Tags.Count + Studios.Count == 0 ? Performers[0] : null;
+
     public bool Fits(StashScene s)
         => (Studios.Count == 0 || (s.Studio is not null && (Studios.Contains(s.Studio.Id) || (s.Studio.ParentId.Length > 0 && Studios.Contains(s.Studio.ParentId)))))
             && Group(Tags, AllTags, s.TagIds)

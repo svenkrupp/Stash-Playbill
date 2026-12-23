@@ -57,13 +57,16 @@ public sealed class CollectionPictures(ILibraryManager library, IProviderManager
         }
 
         var ours = pairs.Select(p => p.Item.Id).ToHashSet();
-        var kinds = c.RotatePictures ? new Kinds(pairs.Select(p => p.Scene).ToList(), c, rules, state.Data.Made) : null;
+        var kinds = c.RotatePictures || c.PerformerPoster ? new Kinds(pairs.Select(p => p.Scene).ToList(), c, rules, state.Data.Made) : null;
         var sets = library.GetItemList(new InternalItemsQuery { IncludeItemTypes = [BaseItemKind.BoxSet], Recursive = true }).OfType<BoxSet>().ToList();
         foreach (var set in sets)
         {
             ct.ThrowIfCancellationRequested();
-            var turn = kinds?.Of(set);
-            if (turn is null && (!c.PicCollectionBackdrop || set.HasImage(ImageType.Backdrop, 0)) && (!c.PicCollectionPoster || set.HasImage(ImageType.Primary, 0)))
+            var turn = c.RotatePictures ? kinds?.Of(set) : null;
+            var person = c.PerformerPoster && c.PicCollectionPoster && kinds?.About(set) is { } name && library.GetPerson(name) is { } p && Pictures.Local(p, ImageType.Primary) is not null ? p : null;
+            // a photo from when that was switched on goes back to a title's poster
+            var wasPhoto = person is null && !c.PerformerPoster && state.Data.Shown.GetValueOrDefault(set.Id)?.Poster is { } old && library.GetItemById(old.From) is Person;
+            if (turn is null && person is null && !wasPhoto && (!c.PicCollectionBackdrop || set.HasImage(ImageType.Backdrop, 0)) && (!c.PicCollectionPoster || set.HasImage(ImageType.Primary, 0)))
             {
                 continue;
             }
@@ -77,7 +80,7 @@ public sealed class CollectionPictures(ILibraryManager library, IProviderManager
 
             try
             {
-                await OneAsync(set, members, ours, fromStash ? turn : null, now, c, report, preview, ct).ConfigureAwait(false);
+                await OneAsync(set, members, ours, fromStash ? turn : null, fromStash ? person : null, wasPhoto, now, c, report, preview, ct).ConfigureAwait(false);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
@@ -96,13 +99,13 @@ public sealed class CollectionPictures(ILibraryManager library, IProviderManager
         }
     }
 
-    private async Task OneAsync(BoxSet set, List<BaseItem> members, HashSet<Guid> ours, Turn? turn, bool now, PluginConfiguration c, Report report, bool preview, CancellationToken ct)
+    private async Task OneAsync(BoxSet set, List<BaseItem> members, HashSet<Guid> ours, Turn? turn, BaseItem? person, bool wasPhoto, bool now, PluginConfiguration c, Report report, bool preview, CancellationToken ct)
     {
         var best = members.OrderByDescending(m => m.CommunityRating ?? 0).ThenBy(m => m.SortName, StringComparer.OrdinalIgnoreCase).ToList();
         var byId = best.ToDictionary(m => m.Id);
         var ids = best.Where(m => turn is null || ours.Contains(m.Id)).Select(m => m.Id).ToList();
         var known = state.Data.Shown.GetValueOrDefault(set.Id) ?? new SetPictures();
-        var mine = await CheckAsync(set, known, turn is null ? [] : best, ct).ConfigureAwait(false);
+        var mine = await CheckAsync(set, known, turn is null && person is null ? [] : best, ct).ConfigureAwait(false);
         var due = turn is not null && (now || PicturePlan.Due(mine.Changed, turn.Days, DateTime.UtcNow));
         var changed = false;
 
@@ -162,7 +165,22 @@ public sealed class CollectionPictures(ILibraryManager library, IProviderManager
         if (c.PicCollectionPoster)
         {
             var empty = !set.HasImage(ImageType.Primary, 0);
-            if (empty || (due && c.RotatePoster && mine.Poster is not null))
+            if (person is not null)
+            {
+                // only when it isn't on there yet, or the photo is another one now
+                if ((empty || mine.Poster is not null) && await ReadAsync(Pictures.Local(person, ImageType.Primary), PosterWidth, ct).ConfigureAwait(false) is { } photo && mine.Poster?.Print != Print(photo.Bytes))
+                {
+                    Count(report, "performers' photos on their collections", 1);
+                    if (!preview)
+                    {
+                        await Pictures.SaveAsync(providers, set, ImageType.Primary, photo, ct).ConfigureAwait(false);
+                        mine.Poster = new OurPicture(set.GetImageInfo(ImageType.Primary, 0).Path, Print(photo.Bytes), person.Id);
+                    }
+
+                    changed = true;
+                }
+            }
+            else if (empty || (mine.Poster is not null && (wasPhoto || (due && c.RotatePoster))))
             {
                 var (_, add) = PicturePlan.Next(1, 0, mine.Poster is null ? [] : [mine.Poster.From], ids, id => Pictures.Local(byId[id], ImageType.Primary) is not null, !empty, Random.Shared);
                 if (add.Count > 0 && await ReadAsync(Pictures.Local(byId[add[0]], ImageType.Primary), PosterWidth, ct).ConfigureAwait(false) is { } image)
@@ -186,7 +204,7 @@ public sealed class CollectionPictures(ILibraryManager library, IProviderManager
                 mine.Changed = DateTime.UtcNow;
             }
 
-            if (changed || turn is not null)
+            if (changed || turn is not null || person is not null)
             {
                 Keep(set, mine);
             }
@@ -269,7 +287,7 @@ public sealed class CollectionPictures(ILibraryManager library, IProviderManager
         private readonly HashSet<string> _own = c.OwnRules().Where(r => r.IsComplete).SelectMany(r => new[] { r.Key, r.Name.Trim() }).ToHashSet(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _networks = scenes.Select(s => s.Studio?.ParentName ?? string.Empty).Where(n => n.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _studios = scenes.Select(s => s.Studio?.Name ?? string.Empty).Where(n => n.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        private readonly HashSet<string> _people = People.Names(scenes, rules).Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string> _people = People.Names(scenes, rules);
 
         public Turn? Of(BoxSet set)
         {
@@ -279,9 +297,26 @@ public sealed class CollectionPictures(ILibraryManager library, IProviderManager
             return In(_own) ? Make(c.OwnBackdrops, c.OwnDays)
                 : In(_networks) ? Make(c.NetworkBackdrops, c.NetworkDays)
                 : In(_studios) ? Make(c.StudioBackdrops, c.StudioDays)
-                : In(_people) ? Make(c.PerformerBackdrops, c.PerformerDays)
+                : _people.ContainsKey(key) || _people.ContainsKey(name) ? Make(c.PerformerBackdrops, c.PerformerDays)
                 : null;
         }
+
+        /// <summary>The performer a collection is about, also one of the own ones. Null = about something else.</summary>
+        public string? About(BoxSet set)
+        {
+            var name = set.Name.Trim();
+            var key = made.GetValueOrDefault(set.Id) ?? name;
+            if (c.OwnRules().FirstOrDefault(r => r.IsComplete && (r.Key == key || r.Name.Trim().Equals(name, StringComparison.OrdinalIgnoreCase))) is { } rule)
+            {
+                return rule.OnlyPerformer is { } id ? Seen(_people.FirstOrDefault(p => p.Value == id).Key) : null;
+            }
+
+            return _networks.Contains(key) || _studios.Contains(key) ? null : Seen(_people.ContainsKey(key) ? key : name);
+        }
+
+        /// <summary>Only with a photo in Stash: without one Jellyfin can still have Stash's silhouette from an older plugin.</summary>
+        private string? Seen(string? name)
+            => name is not null && _people.TryGetValue(name, out var id) && scenes.SelectMany(s => s.Performers).FirstOrDefault(p => p.Id == id) is { } p && !StashClient.IsPlaceholder(p.ImageUrl) ? name : null;
 
         private static Turn Make(int backdrops, int days) => new(Math.Clamp(backdrops, 1, 20), Math.Clamp(days, 0, 3650));
     }

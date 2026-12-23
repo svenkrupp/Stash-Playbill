@@ -1,5 +1,9 @@
 # What's new
 
+## 0.8.0.0
+
+A performer's collection can have the performer's own photo as its poster, also your own collections about one performer. It follows the photo on the performer's page and stays when other pictures change. Off until switched on. A poster you picked yourself stays.
+
 ## 0.7.0.0
 
 Pick a picture yourself: Edit images can search Stash Playbill for pictures. Collections offer the posters, backdrops and logos of their own titles, performers the photo from Stash and pictures from their titles, titles their cover and logos. Off until switched on. A picked picture stays, also when pictures on collections change.

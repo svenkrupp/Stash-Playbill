@@ -328,6 +328,37 @@ ok('a normal movie offers nothing', await offered((await items())['Real Movie (1
 await jf('POST', `/Items/${kimNow.Id}/Refresh?metadataRefreshMode=FullRefresh&imageRefreshMode=FullRefresh&replaceAllMetadata=false&replaceAllImages=false`);
 await sleep(8000);
 ok('a refresh doesn\'t pick by itself', !!(await full(kimNow)).ImageTags?.Primary, false);
+
+// a performer's photo as the poster of the collection
+const conf8 = await jf('GET', `/Plugins/${ID}/Configuration`);
+ok('photos as posters are off by themselves', conf8.PerformerPoster, false);
+const annaRule = { Id: 'r3', Name: 'Only Anna', Studios: [], Tags: [], AllTags: false, Performers: [pick(ann)], AllPerformers: false, NotTags: [] };
+const photoOn = { ...conf8, PerformerPoster: true, OwnCollections: [...conf8.OwnCollections, annaRule] };
+const others = async () => [(await shown('Site One')).poster, (await shown('Anna, late')).poster];
+const change = async (url, body) => { await jf('POST', url, body); await sleep(1500); await idle(); };
+await up(annaNow.Id, 'Primary', 'image/jpeg', color('yellow'));
+const othersBefore = await others();
+await change(`/Plugins/${ID}/Configuration`, photoOn);
+ok('a picked poster stays with that too', (await shown('Anna Ax')).poster, picked);
+await jf('DELETE', `/Items/${annaSet}/Images/Primary`);
+await change('/StashPlaybill/Rotate');
+await until('both collections about her are there', async () => !!(await shown('Only Anna')).poster, 90);
+const photo1 = await shown('Anna Ax');
+ok('her photo on both', [!!photo1.poster, photo1.poster === (await shown('Only Anna')).poster], [true, true]);
+ok('no title has that one', posters.mine.length > 0 && photo1.poster !== wasPoster && photo1.poster !== picked, true);
+await change('/StashPlaybill/Rotate');
+ok('it stays when pictures change', (await shown('Anna Ax')).poster, photo1.poster);
+await up(annaNow.Id, 'Primary', 'image/jpeg', color('purple'));
+await change(`/Plugins/${ID}/Configuration`, photoOn);
+const photo2 = await shown('Anna Ax');
+ok('a new photo comes along', [!!photo2.poster, photo2.poster !== photo1.poster, photo2.poster === (await shown('Only Anna')).poster], [true, true, true]);
+ok('his own poster on the studio stays', (await others())[0], othersBefore[0]);
+await change(`/Plugins/${ID}/Configuration`, { ...photoOn, PerformerPoster: false });
+const back8 = await shown('Anna Ax');
+ok('switched off: a poster of a title again', [!!back8.poster, back8.poster !== photo2.poster], [true, true]);
+await change(`/Plugins/${ID}/Configuration`, photoOn);
+ok('and on again', (await shown('Anna Ax')).poster, photo2.poster);
+ok('no picture failed there', (await jf('GET', '/StashPlaybill/Status')).pictures.failed, 0);
 ok('still nothing written to Stash', (await (await fetch(STASH + '/test')).json()).bad, []);
 mkdirSync('shots', { recursive: true }); writeFileSync('shots/pick.txt', annaSet);
 

@@ -168,6 +168,8 @@
     <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="MorePictures" type="checkbox" is="emby-checkbox" /><span>Fill these too</span></label></div>
     <div class="pb-sub">
       <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="PicCollectionPoster" type="checkbox" is="emby-checkbox" /><span>Collection posters</span></label></div>
+      <div class="checkboxContainer checkboxContainer-withDescription"><label class="emby-checkbox-label"><input id="PerformerPoster" type="checkbox" is="emby-checkbox" /><span>Performers' own photo as the poster of their collection</span></label>
+        <div class="fieldDescription checkboxFieldDescription">Also for your own collections about one performer. Follows the photo on the performer's page. A poster you picked yourself stays.</div></div>
       <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="PicCollectionBackdrop" type="checkbox" is="emby-checkbox" /><span>Collection backdrops</span></label></div>
       <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="PicCollectionLogo" type="checkbox" is="emby-checkbox" /><span>Collection logos</span></label></div>
       <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="PicStudio" type="checkbox" is="emby-checkbox" /><span>Studio and network cards</span></label></div>
@@ -204,7 +206,7 @@
   var page = document.querySelector('#PlaybillPage');
   var id = '6f0b1f3e-6c0a-4a53-9b0e-3f6f5b2f7c41';
   var $ = function (x) { return page.querySelector('#' + x); };
-  var checks = ['Enabled', 'HideMen', 'HideTransMen', 'HideDirectors', 'PeopleInfo', 'AddDisambiguation', 'FillBackdrop', 'FillLogo', 'FillPeople', 'FillPoster', 'MakeCollections', 'StudioCollections', 'NetworkCollections', 'PerformerCollections', 'MorePictures', 'PicCollectionPoster', 'PicCollectionBackdrop', 'PicCollectionLogo', 'PicStudio', 'PicPersonBackdrop', 'PicEverything', 'RotatePictures', 'RotatePoster', 'PickPictures'];
+  var checks = ['Enabled', 'HideMen', 'HideTransMen', 'HideDirectors', 'PeopleInfo', 'AddDisambiguation', 'FillBackdrop', 'FillLogo', 'FillPeople', 'FillPoster', 'MakeCollections', 'StudioCollections', 'NetworkCollections', 'PerformerCollections', 'MorePictures', 'PicCollectionPoster', 'PerformerPoster', 'PicCollectionBackdrop', 'PicCollectionLogo', 'PicStudio', 'PicPersonBackdrop', 'PicEverything', 'RotatePictures', 'RotatePoster', 'PickPictures'];
   var texts = ['StashUrl', 'StashApiKey', 'PathJellyfin', 'PathStash', 'ReadyWhen', 'EveryMinutes', 'HidePeople', 'AlwaysShowPeople', 'StudioStyle', 'TagStyle', 'HideTags', 'ContentRating', 'SkipCollections', 'CardBackground', 'CardGlow'];
   var mins = ['StudioMin', 'NetworkMin', 'PerformerMin'];
   var turns = ['Studio', 'Network', 'Performer', 'Own'];

@@ -171,6 +171,8 @@ string Svg(string s) => System.Text.Encoding.Latin1.GetString(SvgFix.WithoutOuts
 Is("a picture beside the svg goes", Svg("<svg><image width=\"1\" xlink:href=\"ta_files/A.png\" transform=\"x\">\n</image><path d=\"M0\"/><image href='b.png'/></svg>"), "<svg><path d=\"M0\"/></svg>");
 Is("one inside stays", Svg("<svg><image href=\"data:image/png;base64,AA\"/><image xlink:href=\"x.png\"/></svg>"), "<svg><image href=\"data:image/png;base64,AA\"/></svg>");
 
+Is("about one performer and nothing else", new[] { new OwnRule { Performers = ["3"], NotTags = ["9"] }, new OwnRule { Performers = ["3", "4"] }, new OwnRule { Performers = ["3"], Tags = ["1"] } }.Select(r => r.OnlyPerformer ?? "-").ToArray() is ["3", "-", "-"], true);
+
 byte[] key = [1, 2, 3], other = [1, 2, 4];
 var ticket = PictureTicket.Make(key, "Primary|stash|/scene/7/screenshot?t=1");
 Is("a ticket comes back as it was", PictureTicket.Read(key, ticket), "Primary|stash|/scene/7/screenshot?t=1");

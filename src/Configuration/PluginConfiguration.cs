@@ -123,6 +123,9 @@ public class PluginConfiguration : BasePluginConfiguration
 
     public bool PicCollectionPoster { get; set; } = true;
 
+    /// <summary>Gets or sets a value indicating whether a performer's collection has the performer's photo as its poster.</summary>
+    public bool PerformerPoster { get; set; }
+
     public bool PicCollectionBackdrop { get; set; } = true;
 
     public bool PicCollectionLogo { get; set; } = true;
